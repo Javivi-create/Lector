@@ -90,6 +90,28 @@ function openSettings() {
 $("#gearBtn").onclick = openSettings;
 $("#sClose").onclick = () => { $("#settings").hidden = true; renderLibrary(); };
 
+
+/* ---------- descargas binarias (EPUB, portadas) ---------- */
+const MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
+async function fetchBin(url, headers = {}) {
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.CapacitorHttp) {
+    // En la app: petición nativa, que devuelve el archivo en base64 sin corromperlo
+    const r = await cap.Plugins.CapacitorHttp.request({ url, method: "GET", responseType: "blob", headers: { "User-Agent": MOBILE_UA, Accept: "*/*", ...headers }, connectTimeout: 30000, readTimeout: 120000 });
+    if (r.status === 429) throw new Error("el sitio pidió esperar (HTTP 429)");
+    if (r.status >= 400) throw new Error("HTTP " + r.status);
+    const bin = atob(r.data);
+    const u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    return u8.buffer;
+  }
+  const r = await fetch(url);
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.arrayBuffer();
+}
+const fetchBlob = async (u) => new Blob([await fetchBin(u)], { type: "image/jpeg" });
+const epubBlob = async (u) => new Blob([await fetchBin(u)], { type: "application/epub+zip" });
+
 /* ---------- IndexedDB (libros guardados sin conexión) ---------- */
 const DB = (() => {
   let db;
@@ -228,7 +250,7 @@ async function search(url, append) {
       const cover = b.formats["image/jpeg"];
       const el = document.createElement("div");
       el.className = "item";
-      el.innerHTML = `${cover ? `<img src="${esc(cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
+      el.innerHTML = `${cover ? `<img src="${esc(cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
         <div class="info"><b>${esc(b.title)}</b><span>${esc(author)}</span></div>
         <button data-id="${b.id}">⬇ Descargar</button>`;
       el.querySelector("button").onclick = (ev) => download(ev.target, b, epub, author, cover);
@@ -245,18 +267,16 @@ async function search(url, append) {
 async function download(btn, b, epubUrl, author, coverUrl) {
   btn.disabled = true; btn.textContent = "Descargando…";
   try {
-    const r = await fetch(epubUrl);
-    if (!r.ok) throw new Error(r.status);
-    const blob = new Blob([await r.arrayBuffer()], { type: "application/epub+zip" });
+    const blob = await epubBlob(epubUrl);
     let cover = null;
-    try { if (coverUrl) cover = await (await fetch(coverUrl)).blob(); } catch {}
+    try { if (coverUrl) cover = await fetchBlob(coverUrl); } catch {}
     await DB.put({ id: "gb-" + b.id, title: b.title, author, cover, data: blob, added: Date.now() });
     toast("Guardado en tu biblioteca");
     renderLibrary(); refreshSearchButtons();
   } catch (e) {
     console.error(e);
     btn.disabled = false; btn.textContent = "⬇ Descargar";
-    toast("Falló la descarga. Si estás en el navegador, prueba con la app instalada (APK).", 4500);
+    toast("Falló la descarga: " + (e.message || e), 5000);
   }
 }
 
@@ -288,7 +308,7 @@ async function extSearch(append) {
       const key = "ext-" + ext.id + "-" + b.id;
       const el = document.createElement("div");
       el.className = "item";
-      el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
+      el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
         <div class="info"><b>${esc(b.title)}</b><span>${esc(b.author || "")}</span></div>
         <button data-key="${esc(key)}">⬇ Descargar</button>`;
       el.querySelector("button").onclick = async (ev) => {
@@ -296,11 +316,9 @@ async function extSearch(append) {
         try {
           const epubUrl = b.resolve ? await b.resolve() : b.epubUrl;
           if (!ext.builtin && !Ext.allowed(epubUrl, ext.domains)) throw new Error("dominio no permitido");
-          const rr = await fetch(epubUrl);
-          if (!rr.ok) throw new Error(rr.status);
-          const data = new Blob([await rr.arrayBuffer()], { type: "application/epub+zip" });
+          const data = await epubBlob(epubUrl);
           let cover = null;
-          try { if (b.cover && (ext.builtin || Ext.allowed(b.cover, ext.domains))) cover = await (await fetch(b.cover)).blob(); } catch {}
+          try { if (b.cover && (ext.builtin || Ext.allowed(b.cover, ext.domains))) cover = await fetchBlob(b.cover); } catch {}
           await DB.put({ id: key, title: b.title, author: b.author || "", cover, data, added: Date.now() });
           toast("Guardado en tu biblioteca"); renderLibrary(); refreshSearchButtons();
         } catch (er) {
@@ -393,25 +411,23 @@ async function addSrcItem(b) {
   const el = document.createElement("div");
   el.className = "item";
   const has = (await DB.all()).some((x) => x.id === b.id);
-  el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
+  el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
     <div class="info"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></div>
     <button class="${has ? "done" : ""}" ${has ? "disabled" : ""}>${has ? "✓ Guardado" : "⬇ Descargar"}</button>`;
   const btn = el.querySelector("button");
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = "Descargando…";
     try {
-      const r = await fetch(b.epub);
-      if (!r.ok) throw new Error(r.status);
-      const data = new Blob([await r.arrayBuffer()], { type: "application/epub+zip" });
+      const data = await epubBlob(b.epub);
       let cover = null;
-      try { if (b.cover) cover = await (await fetch(b.cover)).blob(); } catch {}
+      try { if (b.cover) cover = await fetchBlob(b.cover); } catch {}
       await DB.put({ id: b.id, title: b.title, author: b.author, cover, data, added: Date.now() });
       btn.textContent = "✓ Guardado"; btn.className = "done";
       toast("Guardado en tu biblioteca"); renderLibrary();
     } catch (e) {
       console.error(e);
       btn.disabled = false; btn.textContent = "⬇ Descargar";
-      toast("Falló la descarga. Si estás en el navegador, prueba con la app instalada (APK).", 4500);
+      toast("Falló la descarga: " + (e.message || e), 5000);
     }
   };
   $("#srcResults").appendChild(el);
@@ -632,7 +648,7 @@ const Web = (() => {
   async function downloadBook(url, buf) {
     try {
       toast("Descargando…");
-      if (!buf) { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status); buf = await r.arrayBuffer(); }
+      if (!buf) buf = await fetchBin(url);
       await saveEpubBuffer(buf, nameFrom(url));
       toast("✓ Guardado en tu biblioteca");
     } catch (e) { console.error(e); toast("No se pudo guardar: " + e.message, 4500); }
@@ -681,7 +697,7 @@ const Web = (() => {
       if (!r.ok) throw new Error("la página respondió HTTP " + r.status);
       const ct = (r.headers.get("content-type") || "").toLowerCase();
       const finalUrl = r.url || url;
-      if (/epub|zip|octet-stream/.test(ct)) { msg(""); return downloadBook(finalUrl, await r.arrayBuffer()); }
+      if (/epub|zip|octet-stream/.test(ct)) { msg(""); return downloadBook(finalUrl); }
       const text = await r.text();
       if (/^\s*(<\?xml[^>]*>\s*)?<feed[\s>]/i.test(text) || /<feed[^>]+opds/i.test(text.slice(0, 2000))) {
         document.querySelector('#tabs [data-view="sourcesView"]').click();
@@ -725,13 +741,16 @@ let ao3Last = 0, ao3NextUrl = null;
 const ao3User = () => lsGet("ao3user", "");
 const ao3Msg = (t) => ($("#ao3Msg").textContent = t);
 
-async function ao3fetch(url, opts = {}) {
+async function ao3Wait() {
   // AO3 limita las peticiones rápidas: espaciamos cada una
-  const wait = ao3Last + 1200 - Date.now();
+  const wait = ao3Last + 1500 - Date.now();
   if (wait > 0) await new Promise((r) => setTimeout(r, wait));
   ao3Last = Date.now();
+}
+async function ao3fetch(url, opts = {}) {
+  await ao3Wait();
   const r = await fetch(url, { credentials: "include", ...opts });
-  if (r.status === 429) throw new Error("AO3 pidió esperar unos minutos. Intenta más tarde");
+  if (r.status === 429) { const ra = r.headers.get("retry-after"); throw new Error("AO3 respondió 429 (demasiadas peticiones)" + (ra ? ": espera " + ra + " s" : ": espera unos minutos")); }
   if (!r.ok) throw new Error("AO3 respondió HTTP " + r.status);
   return r;
 }
@@ -825,7 +844,8 @@ async function ao3Download(w, btn) {
     const page = parseHtml(await (await ao3fetch(`${AO3}/works/${w.id}?view_adult=true&view_full_work=true`)).text());
     const a = page.querySelector('li.download a[href*=".epub"]');
     if (!a) throw new Error("el autor desactivó la descarga, o la obra pide cuenta (entra arriba)");
-    const buf = await (await ao3fetch(new URL(a.getAttribute("href"), AO3).href)).arrayBuffer();
+    await ao3Wait();
+    const buf = await fetchBin(new URL(a.getAttribute("href"), AO3).href);
     await saveEpubBuffer(buf, w.title, "ao3-" + w.id);
     btn.textContent = "✓ Guardado"; btn.className = "done";
     toast("Guardado en tu biblioteca");

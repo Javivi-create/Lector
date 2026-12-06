@@ -113,3 +113,4 @@ button.ghost{background:transparent;color:var(--fg);border:2px solid #0003;box-s
 #ao3Account{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #ao3More{display:block;margin:10px auto}
 #tabs button{font-size:11px;padding:12px 2px}
+[hidden]{display:none !important}
