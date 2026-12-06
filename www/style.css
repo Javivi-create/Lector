@@ -1,0 +1,54 @@
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+:root{--bg:#f6f4ef;--fg:#1d2129;--card:#fff;--muted:#6b7280;--accent:#2f6fed;--bar:#1f2933}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Roboto,sans-serif}
+#app{display:flex;flex-direction:column;height:100%}
+#bar{display:flex;align-items:center;background:var(--bar);color:#fff;padding:calc(env(safe-area-inset-top) + 10px) 14px 10px}
+#bar h1{flex:1;margin:0;font-size:20px}
+button{font:inherit;border:0;border-radius:10px;padding:8px 12px;background:var(--accent);color:#fff}
+#bar button{background:transparent;font-size:26px;padding:0 8px}
+main{flex:1;overflow:auto}
+.view{display:none;padding:14px}.view.active{display:block}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:14px}
+.book{background:var(--card);border-radius:12px;overflow:hidden;box-shadow:0 1px 4px #0002;position:relative}
+.book .cover{aspect-ratio:2/3;background:#c9d3e6;display:flex;align-items:center;justify-content:center;text-align:center;padding:8px;font-weight:600;font-size:14px;overflow:hidden}
+.book .cover img{width:100%;height:100%;object-fit:cover}
+.book .meta{padding:8px;font-size:12px}
+.book .meta b{display:block;font-size:13px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.book .del{position:absolute;top:4px;right:4px;background:#000a;padding:2px 8px;font-size:14px}
+.bar{height:3px;background:#ddd}.bar i{display:block;height:100%;background:var(--accent)}
+.muted{color:var(--muted);text-align:center;margin-top:24px}
+#searchForm{display:flex;gap:6px;margin-bottom:12px}
+#searchForm input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}
+#searchForm select{border:1px solid #ccc;border-radius:10px;padding:0 6px;font:inherit}
+.list .item{display:flex;gap:10px;background:var(--card);border-radius:12px;padding:10px;margin-bottom:10px;align-items:center;box-shadow:0 1px 3px #0002}
+.item img,.item .ph{width:52px;height:76px;border-radius:6px;object-fit:cover;background:#c9d3e6;flex:none}
+.item .info{flex:1;min-width:0}.item .info b{display:block;font-size:14px}.item .info span{font-size:12px;color:var(--muted)}
+.item button.done{background:#10b981}
+#moreBtn{display:block;margin:10px auto}
+#tabs{display:flex;background:var(--card);border-top:1px solid #ddd;padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{flex:1;background:transparent;color:var(--muted);border-radius:0;padding:12px}
+#tabs button.active{color:var(--accent);font-weight:700}
+#reader{position:fixed;inset:0;display:flex;flex-direction:column;background:#fff;z-index:10}
+#reader[hidden]{display:none}
+#readerTop{display:flex;align-items:center;gap:4px;background:var(--bar);color:#fff;padding:calc(env(safe-area-inset-top) + 6px) 8px 6px}
+#readerTop button{background:transparent;font-size:20px;padding:6px 10px}
+#readerTitle{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+#viewer{flex:1;min-height:0}
+#readerBottom{text-align:center;font-size:12px;padding:4px 0 calc(env(safe-area-inset-bottom) + 4px);background:#0001}
+#panel{position:absolute;inset:0;top:calc(env(safe-area-inset-top) + 48px);background:var(--card);color:var(--fg);overflow:auto;z-index:5}
+#panel[hidden]{display:none}
+.panelHead{display:flex;justify-content:space-between;align-items:center;padding:12px;border-bottom:1px solid #ddd;position:sticky;top:0;background:inherit}
+.panelHead button{background:transparent;color:inherit}
+#panelBody{padding:8px 12px 30px}
+#panelBody a,#panelBody .row{display:flex;justify-content:space-between;padding:12px 0;border-bottom:1px solid #eee;color:inherit;text-decoration:none;font-size:15px}
+.opts{display:flex;gap:8px;margin:10px 0;flex-wrap:wrap}.opts button{flex:1;min-width:70px;background:#e5e7eb;color:#111}
+.opts button.on{background:var(--accent);color:#fff}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#111d;color:#fff;padding:10px 16px;border-radius:20px;z-index:50;max-width:85%;text-align:center}
+#toast[hidden]{display:none}
+#srcForm{display:flex;gap:6px;margin-bottom:8px}
+#srcForm input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}
+#srcBack{margin:8px 0}#srcMore{display:block;margin:10px auto}
+#tabs button{font-size:13px;padding:12px 4px}
+#extForm{display:flex;gap:6px;margin-bottom:12px}
+#extForm input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}
+#tabs button{font-size:12px}

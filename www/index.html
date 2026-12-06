@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f2933">
+<title>Lector</title>
+<link rel="manifest" href="manifest.json">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <h1 id="title">Biblioteca</h1>
+    <button id="importBtn" title="Importar EPUB">＋</button>
+    <input id="fileInput" type="file" accept=".epub,application/epub+zip" hidden>
+  </header>
+
+  <main>
+    <section id="libraryView" class="view active">
+      <div id="library" class="grid"></div>
+      <p id="emptyMsg" class="muted">Aún no tienes libros. Ve a <b>Buscar</b> para descargar uno o toca ＋ para importar un EPUB.</p>
+    </section>
+
+    <section id="searchView" class="view">
+      <select id="srcSel" style="width:100%;margin-bottom:8px;padding:10px;border-radius:10px;border:1px solid #ccc;font:inherit"><option value="gutenberg">Project Gutenberg (integrado)</option></select>
+      <form id="searchForm">
+        <input id="q" type="search" placeholder="Título o autor…" autocomplete="off">
+        <select id="lang">
+          <option value="es">Español</option>
+          <option value="en">English</option>
+          <option value="fr">Français</option>
+          <option value="pt">Português</option>
+          <option value="">Todos</option>
+        </select>
+        <button type="submit">Buscar</button>
+      </form>
+      <div id="results" class="list"></div>
+      <button id="moreBtn" hidden>Ver más</button>
+      <p id="searchMsg" class="muted"></p>
+    </section>
+    <section id="sourcesView" class="view">
+      <form id="srcForm">
+        <input id="srcUrl" type="url" placeholder="Pega un link: catálogo OPDS o archivo .epub" autocomplete="off">
+        <button type="submit">Abrir</button>
+      </form>
+      <div class="opts"><button id="srcSave">＋ Guardar esta fuente</button></div>
+      <div id="srcSaved" class="list"></div>
+      <div id="srcBack" hidden><button id="srcBackBtn">← Volver</button></div>
+      <div id="srcResults" class="list"></div>
+      <button id="srcMore" hidden>Ver más</button>
+      <p id="srcMsg" class="muted"></p>
+    </section>
+    <section id="extView" class="view">
+      <p class="muted" style="margin:0 0 10px;text-align:left">⚠️ Una extensión es código de terceros. Corre aislada y solo puede conectarse a los dominios que te muestro al instalar. Instala únicamente las que vengan de fuentes que conozcas y que ofrezcan contenido legal.</p>
+      <form id="extForm">
+        <input id="extUrl" type="url" placeholder="Link al archivo .js de la extensión" autocomplete="off">
+        <button type="submit">Instalar</button>
+      </form>
+      <div id="extList" class="list"></div>
+      <p id="extMsg" class="muted"></p>
+    </section>
+  </main>
+
+  <nav id="tabs">
+    <button data-view="libraryView" class="active">📚 Biblioteca</button>
+    <button data-view="searchView">🔎 Buscar</button>
+    <button data-view="sourcesView">🌐 Fuentes</button>
+    <button data-view="extView">🧩 Extensiones</button>
+  </nav>
+
+  <div id="reader" hidden>
+    <div id="readerTop">
+      <button id="closeReader">←</button>
+      <span id="readerTitle"></span>
+      <button id="tocBtn">☰</button>
+      <button id="markBtn">🔖</button>
+      <button id="setBtn">Aa</button>
+    </div>
+    <div id="viewer"></div>
+    <div id="readerBottom"><span id="pct">0%</span></div>
+
+    <aside id="panel" hidden>
+      <div class="panelHead"><b id="panelTitle"></b><button id="panelClose">✕</button></div>
+      <div id="panelBody"></div>
+    </aside>
+  </div>
+
+  <div id="toast" hidden></div>
+</div>
+
+<script src="vendor/jszip.min.js"></script>
+<script src="vendor/epub.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
