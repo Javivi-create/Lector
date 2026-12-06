@@ -1,5 +1,3 @@
-      - name: Usar siempre la misma llave de firma
-        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
 name: Compilar APK
 
 on:
@@ -27,6 +25,9 @@ jobs:
 
       - name: Crear proyecto Android
         run: npx cap add android && npx cap sync android
+
+      - name: Usar siempre la misma llave de firma
+        run: mkdir -p ~/.android && cp debug.keystore ~/.android/debug.keystore
 
       - name: Compilar APK (debug)
         run: cd android && chmod +x gradlew && ./gradlew assembleDebug
