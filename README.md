@@ -28,3 +28,7 @@ La pestaña **Navegar** abre cualquier link, muestra la página (sin ejecutar su
 
 ## Estilo
 Tema de libro: biblioteca como estantería, lector con sombra de lomo y animación de pasar página (se puede apagar en **Aa → Animación de página**). Los colores están al inicio de `www/style.css` y al final del archivo, en "Tema libro".
+
+## AO3
+Pestaña **AO3**: busca obras, descarga el EPUB oficial que ofrece cada autor, y opcionalmente inicia sesión para ver obras que piden cuenta, tus marcadores, "para después" e historial.
+La contraseña se envía solo a archiveofourown.org y no se guarda. Funciona solo en la app instalada (APK). Las peticiones se espacian para no saturar AO3.

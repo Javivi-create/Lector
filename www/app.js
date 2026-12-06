@@ -40,7 +40,7 @@ const DB = (() => {
 })();
 
 /* ---------- navegación ---------- */
-const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones", webView: "Navegador" };
+const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones", webView: "Navegador", ao3View: "Archive of Our Own" };
 document.querySelectorAll("#tabs button").forEach((b) =>
   b.addEventListener("click", () => {
     document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
@@ -526,7 +526,7 @@ renderExts();
 
 
 /* ---------- navegador de páginas (vista simplificada, sin scripts de la página) ---------- */
-async function saveEpubBuffer(buf, fallbackName) {
+async function saveEpubBuffer(buf, fallbackName, fixedId) {
   const u8 = new Uint8Array(buf.slice(0, 2));
   if (u8[0] !== 0x50 || u8[1] !== 0x4b) throw new Error("ese archivo no es un EPUB");
   const book = ePub(buf.slice(0));
@@ -534,7 +534,7 @@ async function saveEpubBuffer(buf, fallbackName) {
   let cover = null;
   try { const url = await book.coverUrl(); if (url) cover = await (await fetch(url)).blob(); } catch {}
   await DB.put({
-    id: "web-" + Date.now(), title: meta.title || fallbackName || "Libro", author: meta.creator || "",
+    id: fixedId || ("web-" + Date.now()), title: meta.title || fallbackName || "Libro", author: meta.creator || "",
     cover, data: new Blob([buf], { type: "application/epub+zip" }), added: Date.now(),
   });
   book.destroy();
@@ -636,6 +636,138 @@ const Web = (() => {
   $("#webBack").onclick = () => { if (stack.length > 1) { stack.pop(); go(stack[stack.length - 1], false); } };
   return { go };
 })();
+
+
+/* ---------- Archive of Our Own (AO3) ---------- */
+const AO3 = "https://archiveofourown.org";
+let ao3Last = 0, ao3NextUrl = null;
+const ao3User = () => lsGet("ao3user", "");
+const ao3Msg = (t) => ($("#ao3Msg").textContent = t);
+
+async function ao3fetch(url, opts = {}) {
+  // AO3 limita las peticiones rápidas: espaciamos cada una
+  const wait = ao3Last + 1200 - Date.now();
+  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+  ao3Last = Date.now();
+  const r = await fetch(url, { credentials: "include", ...opts });
+  if (r.status === 429) throw new Error("AO3 pidió esperar unos minutos. Intenta más tarde");
+  if (!r.ok) throw new Error("AO3 respondió HTTP " + r.status);
+  return r;
+}
+const parseHtml = (t) => new DOMParser().parseFromString(t, "text/html");
+
+function ao3UI() {
+  const u = ao3User();
+  $("#ao3Login").hidden = !!u;
+  $("#ao3Account").hidden = !u;
+  $("#ao3Lists").hidden = !u;
+  $("#ao3Name").textContent = u ? "💜 " + u : "";
+}
+
+$("#ao3Form").onsubmit = async (e) => {
+  e.preventDefault();
+  const user = $("#ao3User").value.trim(), pass = $("#ao3Pass").value;
+  if (!user || !pass) return;
+  ao3Msg("Entrando…");
+  try {
+    const doc = parseHtml(await (await ao3fetch(AO3 + "/users/login")).text());
+    const token = doc.querySelector('input[name="authenticity_token"]')?.value;
+    if (!token) throw new Error("no encontré el formulario de acceso (¿Cloudflare o captcha?)");
+    const body = new URLSearchParams({ authenticity_token: token, "user[login]": user, "user[password]": pass, "user[remember_me]": "1", commit: "Log in" });
+    const t = await (await ao3fetch(AO3 + "/users/login", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() })).text();
+    $("#ao3Pass").value = "";
+    const m = t.match(/href="\/users\/([^\/"]+)"[^>]*>\s*Hi,/i) || t.match(/\/users\/([^\/"]+)\/(?:readings|bookmarks)/);
+    if (!/\/users\/logout/.test(t)) throw new Error("usuario o contraseña incorrectos");
+    lsSet("ao3user", decodeURIComponent((m && m[1]) || user));
+    ao3Msg(""); ao3UI(); toast("Sesión iniciada en AO3");
+  } catch (er) {
+    console.error(er); $("#ao3Pass").value = "";
+    ao3Msg("No pude entrar: " + er.message + ". (Solo funciona en la app instalada, no en el navegador.)");
+  }
+};
+
+$("#ao3Out").onclick = async () => {
+  try { await window.Capacitor?.Plugins?.CapacitorCookies?.clearAllCookies(); } catch {}
+  localStorage.removeItem("ao3user"); ao3UI(); $("#ao3Results").innerHTML = ""; ao3Msg("Sesión cerrada.");
+};
+
+function parseWorks(doc) {
+  const works = [];
+  doc.querySelectorAll("li.work.blurb, li.bookmark.blurb").forEach((li) => {
+    const a = li.querySelector('h4.heading a[href^="/works/"]');
+    if (!a) return;
+    const id = a.getAttribute("href").match(/\/works\/(\d+)/)?.[1];
+    if (!id) return;
+    works.push({
+      id, title: a.textContent.trim(),
+      author: [...li.querySelectorAll('a[rel="author"]')].map((x) => x.textContent.trim()).join(", ") || "Anónimo",
+      fandom: li.querySelector("h5.fandoms a")?.textContent.trim() || "",
+      summary: (li.querySelector("blockquote.summary")?.textContent || "").trim().slice(0, 140),
+      words: li.querySelector("dd.words")?.textContent.trim() || "",
+    });
+  });
+  const nx = doc.querySelector("ol.pagination li.next a");
+  return { works, next: nx ? new URL(nx.getAttribute("href"), AO3).href : null };
+}
+
+async function ao3Load(url, append) {
+  ao3Msg("Cargando…");
+  if (!append) $("#ao3Results").innerHTML = "";
+  try {
+    const t = await (await ao3fetch(url)).text();
+    const doc = parseHtml(t);
+    if (doc.querySelector('form[action="/users/login"]') && /\/users\/[^\/]+\/(bookmarks|readings)/.test(url)) throw new Error("tu sesión caducó, entra de nuevo");
+    const { works, next } = parseWorks(doc);
+    ao3NextUrl = next; $("#ao3More").hidden = !next;
+    ao3Msg(works.length || append ? "" : "Sin resultados.");
+    const have = new Set((await DB.all()).map((b) => b.id));
+    works.forEach((w) => {
+      const el = document.createElement("div");
+      el.className = "item";
+      const saved = have.has("ao3-" + w.id);
+      el.innerHTML = `<div class="info"><b>${esc(w.title)}</b><span>${esc(w.author)}${w.fandom ? " · " + esc(w.fandom) : ""}${w.words ? " · " + esc(w.words) + " palabras" : ""}</span>${w.summary ? `<span style="display:block;margin-top:4px">${esc(w.summary)}…</span>` : ""}</div>
+        <button class="${saved ? "done" : ""}" ${saved ? "disabled" : ""}>${saved ? "✓ Guardado" : "⬇ Descargar"}</button>`;
+      el.querySelector("button").onclick = (ev) => ao3Download(w, ev.target);
+      $("#ao3Results").appendChild(el);
+    });
+  } catch (er) {
+    console.error(er);
+    ao3Msg("Falló: " + er.message + ". (Solo funciona en la app instalada.)");
+  }
+}
+
+async function ao3Download(w, btn) {
+  btn.disabled = true; btn.textContent = "Descargando…";
+  try {
+    const page = parseHtml(await (await ao3fetch(`${AO3}/works/${w.id}?view_adult=true&view_full_work=true`)).text());
+    const a = page.querySelector('li.download a[href*=".epub"]');
+    if (!a) throw new Error("el autor desactivó la descarga, o la obra pide cuenta (entra arriba)");
+    const buf = await (await ao3fetch(new URL(a.getAttribute("href"), AO3).href)).arrayBuffer();
+    await saveEpubBuffer(buf, w.title, "ao3-" + w.id);
+    btn.textContent = "✓ Guardado"; btn.className = "done";
+    toast("Guardado en tu biblioteca");
+  } catch (er) {
+    console.error(er);
+    btn.disabled = false; btn.textContent = "⬇ Descargar";
+    toast("No se pudo: " + er.message, 5000);
+  }
+}
+
+$("#ao3Search").onsubmit = (e) => {
+  e.preventDefault();
+  const q = $("#ao3Q").value.trim(), lang = $("#ao3Lang").value;
+  if (!q) return ao3Msg("Escribe algo para buscar.");
+  const p = new URLSearchParams({ "work_search[query]": q });
+  if (lang) p.set("work_search[language_id]", lang);
+  ao3Load(`${AO3}/works/search?${p}`, false);
+};
+$("#ao3More").onclick = () => ao3NextUrl && ao3Load(ao3NextUrl, true);
+document.querySelectorAll("#ao3Lists button").forEach((b) => (b.onclick = () => {
+  const u = encodeURIComponent(ao3User());
+  const url = { bookmarks: `${AO3}/users/${u}/bookmarks`, later: `${AO3}/users/${u}/readings?show=to-read`, history: `${AO3}/users/${u}/readings` }[b.dataset.l];
+  ao3Load(url, false);
+}));
+ao3UI();
 
 /* ---------- lector ---------- */
 let book, rendition, currentId, locationsReady = false;

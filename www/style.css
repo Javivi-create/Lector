@@ -81,3 +81,10 @@ body{font-family:Georgia,"Times New Roman",serif}
 #viewer::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(90deg,#0000002e,transparent 7%,transparent 93%,#0000001f)}
 #readerBottom{background:transparent;color:#d9c7a6}
 #viewer .epub-container{max-width:100%}
+#ao3Form{display:flex;flex-direction:column;gap:8px}
+#ao3Form input,#ao3Search input{padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit;min-width:0}
+#ao3Search{display:flex;gap:6px;margin:8px 0 12px}#ao3Search input{flex:1}
+#ao3Search select{border:1px solid #ccc;border-radius:10px;padding:0 6px;font:inherit}
+#ao3Account{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+#ao3More{display:block;margin:10px auto}
+#tabs button{font-size:11px;padding:12px 2px}

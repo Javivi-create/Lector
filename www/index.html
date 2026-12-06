@@ -50,6 +50,33 @@
       <p id="webMsg" class="muted">Pega el link de una página con libros. Verás la página aquí y podrás descargar los EPUB que encuentre.</p>
     </section>
 
+    <section id="ao3View" class="view">
+      <div id="ao3Login">
+        <form id="ao3Form">
+          <input id="ao3User" type="text" placeholder="Usuario o email de AO3" autocapitalize="off" autocorrect="off" autocomplete="username">
+          <input id="ao3Pass" type="password" placeholder="Contraseña" autocomplete="current-password">
+          <button type="submit">Entrar</button>
+        </form>
+        <p class="muted" style="margin:6px 0 12px;font-size:12px">Opcional. Sirve para ver obras que piden cuenta y tus listas. Tu contraseña solo se envía a archiveofourown.org y la app no la guarda.</p>
+      </div>
+      <div id="ao3Account" hidden>
+        <span id="ao3Name"></span> <button id="ao3Out" style="background:#9ca3af">Salir</button>
+      </div>
+      <div class="opts" id="ao3Lists" hidden>
+        <button data-l="bookmarks">🔖 Marcadores</button>
+        <button data-l="later">⏳ Para después</button>
+        <button data-l="history">🕘 Historial</button>
+      </div>
+      <form id="ao3Search">
+        <input id="ao3Q" type="search" placeholder="Título, autor o etiqueta…" autocomplete="off">
+        <select id="ao3Lang"><option value="">Todos</option><option value="es">Español</option><option value="en">English</option></select>
+        <button type="submit">Buscar</button>
+      </form>
+      <div id="ao3Results" class="list"></div>
+      <button id="ao3More" hidden>Ver más</button>
+      <p id="ao3Msg" class="muted"></p>
+    </section>
+
     <section id="sourcesView" class="view">
       <form id="srcForm">
         <input id="srcUrl" type="url" placeholder="Pega un link: catálogo OPDS o archivo .epub" autocomplete="off">
@@ -74,9 +101,10 @@
   </main>
 
   <nav id="tabs">
-    <button data-view="libraryView" class="active">📚 Biblioteca</button>
+    <button data-view="libraryView" class="active">📚 Libros</button>
     <button data-view="searchView">🔎 Buscar</button>
-    <button data-view="webView">🧭 Navegar</button>
+    <button data-view="webView">🧭 Web</button>
+    <button data-view="ao3View">💜 AO3</button>
     <button data-view="sourcesView">🌐 OPDS</button>
     <button data-view="extView">🧩 Ext.</button>
   </nav>
