@@ -39,6 +39,17 @@
       <button id="moreBtn" hidden>Ver más</button>
       <p id="searchMsg" class="muted"></p>
     </section>
+    <section id="webView" class="view">
+      <form id="webForm">
+        <input id="webUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega cualquier link de una página">
+        <button type="submit">Ir</button>
+      </form>
+      <div class="opts"><button id="webBack">← Atrás</button></div>
+      <div id="webBooks" class="list"></div>
+      <iframe id="webFrame" sandbox="allow-scripts" hidden></iframe>
+      <p id="webMsg" class="muted">Pega el link de una página con libros. Verás la página aquí y podrás descargar los EPUB que encuentre.</p>
+    </section>
+
     <section id="sourcesView" class="view">
       <form id="srcForm">
         <input id="srcUrl" type="url" placeholder="Pega un link: catálogo OPDS o archivo .epub" autocomplete="off">
@@ -65,8 +76,9 @@
   <nav id="tabs">
     <button data-view="libraryView" class="active">📚 Biblioteca</button>
     <button data-view="searchView">🔎 Buscar</button>
-    <button data-view="sourcesView">🌐 Fuentes</button>
-    <button data-view="extView">🧩 Extensiones</button>
+    <button data-view="webView">🧭 Navegar</button>
+    <button data-view="sourcesView">🌐 OPDS</button>
+    <button data-view="extView">🧩 Ext.</button>
   </nav>
 
   <div id="reader" hidden>

@@ -18,3 +18,10 @@ En el navegador, algunas descargas pueden fallar por CORS; en el APK funcionan (
 En la pestaña **Extensiones** pegas el link a un archivo `.js` (por ejemplo `https://raw.githubusercontent.com/TU_USUARIO/lector/main/extensions/gutenberg.js`).
 Cada extensión corre en un sandbox sin acceso a tu biblioteca y solo puede conectarse a los dominios que declara y tú aceptas. Mira `extensions/PLANTILLA.js`.
 Aun así es código de terceros: instala solo extensiones de gente de confianza y con contenido legal.
+
+## Fuentes integradas
+Project Gutenberg, Wikisource (es/en) y Open Library (libros de acceso libre). Se eligen en el selector de **Buscar**.
+
+## Navegador
+La pestaña **Navegar** abre cualquier link, muestra la página (sin ejecutar sus scripts) y lista los EPUB que encuentre para descargarlos a la biblioteca.
+Úsala solo con contenido que tengas derecho a descargar.

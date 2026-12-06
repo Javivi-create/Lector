@@ -40,7 +40,7 @@ const DB = (() => {
 })();
 
 /* ---------- navegación ---------- */
-const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones" };
+const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones", webView: "Navegador" };
 document.querySelectorAll("#tabs button").forEach((b) =>
   b.addEventListener("click", () => {
     document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
@@ -196,12 +196,12 @@ $("#moreBtn").onclick = () => {
 $("#srcSel").onchange = () => { $("#results").innerHTML = ""; $("#moreBtn").hidden = true; $("#searchMsg").textContent = ""; $("#lang").style.display = $("#srcSel").value === "gutenberg" ? "" : "none"; };
 
 async function extSearch(append) {
-  const ext = getExts().find((x) => x.id === $("#srcSel").value);
+  const ext = allSources().find((x) => x.id === $("#srcSel").value);
   if (!ext) return;
   $("#searchMsg").textContent = "Buscando…";
   if (!append) $("#results").innerHTML = "";
   try {
-    const r = await Ext.call(ext, "search", [extQuery, extPage]);
+    const r = ext.builtin ? await ext.search(extQuery, extPage) : await Ext.call(ext, "search", [extQuery, extPage]);
     $("#searchMsg").textContent = r.results?.length || append ? "" : "Sin resultados.";
     for (const b of r.results || []) {
       const key = "ext-" + ext.id + "-" + b.id;
@@ -213,12 +213,13 @@ async function extSearch(append) {
       el.querySelector("button").onclick = async (ev) => {
         const btn = ev.target; btn.disabled = true; btn.textContent = "Descargando…";
         try {
-          if (!Ext.allowed(b.epubUrl, ext.domains)) throw new Error("dominio no permitido");
-          const rr = await fetch(b.epubUrl);
+          const epubUrl = b.resolve ? await b.resolve() : b.epubUrl;
+          if (!ext.builtin && !Ext.allowed(epubUrl, ext.domains)) throw new Error("dominio no permitido");
+          const rr = await fetch(epubUrl);
           if (!rr.ok) throw new Error(rr.status);
           const data = new Blob([await rr.arrayBuffer()], { type: "application/epub+zip" });
           let cover = null;
-          try { if (b.cover && Ext.allowed(b.cover, ext.domains)) cover = await (await fetch(b.cover)).blob(); } catch {}
+          try { if (b.cover && (ext.builtin || Ext.allowed(b.cover, ext.domains))) cover = await (await fetch(b.cover)).blob(); } catch {}
           await DB.put({ id: key, title: b.title, author: b.author || "", cover, data, added: Date.now() });
           toast("Guardado en tu biblioteca"); renderLibrary(); refreshSearchButtons();
         } catch (er) {
@@ -240,7 +241,6 @@ async function extSearch(append) {
 
 /* ---------- fuentes personalizadas (OPDS o link directo a EPUB) ---------- */
 const PRESETS = [
-  { name: "Standard Ebooks", url: "https://standardebooks.org/feeds/opds" },
   { name: "Project Gutenberg", url: "https://www.gutenberg.org/ebooks.opds/" },
 ];
 let srcStack = [], srcNext = null, srcCurrent = null;
@@ -351,6 +351,60 @@ renderSources();
 
 /* ---------- extensiones (código de terceros en sandbox) ---------- */
 const getExts = () => lsGet("exts", []);
+
+/* ---------- fuentes integradas (legales) ---------- */
+const BUILTIN = [
+  {
+    id: "wikisource-es", name: "Wikisource (español)", builtin: true,
+    async search(q, page) {
+      if (!q) return { results: [], hasNext: false };
+      const off = (page - 1) * 20;
+      const r = await (await fetch(`https://es.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&sroffset=${off}&srsearch=${encodeURIComponent(q)}&format=json&origin=*`)).json();
+      const items = (r.query?.search || []).filter((s) => !s.title.includes("/"));
+      return {
+        results: items.map((s) => ({ id: s.title, title: s.title, author: "Wikisource", epubUrl: `https://ws-export.wmcloud.org/?format=epub&lang=es&page=${encodeURIComponent(s.title)}` })),
+        hasNext: !!r.continue,
+      };
+    },
+  },
+  {
+    id: "wikisource-en", name: "Wikisource (English)", builtin: true,
+    async search(q, page) {
+      if (!q) return { results: [], hasNext: false };
+      const off = (page - 1) * 20;
+      const r = await (await fetch(`https://en.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&sroffset=${off}&srsearch=${encodeURIComponent(q)}&format=json&origin=*`)).json();
+      const items = (r.query?.search || []).filter((s) => !s.title.includes("/"));
+      return {
+        results: items.map((s) => ({ id: s.title, title: s.title, author: "Wikisource", epubUrl: `https://ws-export.wmcloud.org/?format=epub&lang=en&page=${encodeURIComponent(s.title)}` })),
+        hasNext: !!r.continue,
+      };
+    },
+  },
+  {
+    id: "openlibrary", name: "Open Library (libros libres)", builtin: true,
+    async search(q, page) {
+      if (!q) return { results: [], hasNext: false };
+      const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q + " ebook_access:public")}&page=${page}&limit=20&fields=key,title,author_name,ia,cover_i`;
+      const r = await (await fetch(url)).json();
+      const results = (r.docs || []).filter((d) => d.ia && d.ia.length).map((d) => {
+        const ia = d.ia[0];
+        return {
+          id: ia, title: d.title, author: (d.author_name || [])[0] || "",
+          cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
+          async resolve() {
+            const m = await (await fetch(`https://archive.org/metadata/${encodeURIComponent(ia)}`)).json();
+            const f = (m.files || []).find((x) => /\.epub$/i.test(x.name));
+            if (!f) throw new Error("este libro no tiene EPUB");
+            return `https://archive.org/download/${encodeURIComponent(ia)}/${encodeURIComponent(f.name)}`;
+          },
+        };
+      });
+      return { results, hasNext: (r.numFound || 0) > page * 20 };
+    },
+  },
+];
+const allSources = () => [...BUILTIN, ...getExts()];
+
 const Ext = (() => {
   const BOOT = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'"><script>
 const pend = {}; let n = 0, __ext;
@@ -437,7 +491,7 @@ function renderExts() {
     list.appendChild(el);
   });
   const sel = $("#srcSel"), cur = sel.value;
-  sel.innerHTML = `<option value="gutenberg">Project Gutenberg (integrado)</option>` + exts.map((x) => `<option value="${esc(x.id)}">🧩 ${esc(x.name)}</option>`).join("");
+  sel.innerHTML = `<option value="gutenberg">Project Gutenberg (integrado)</option>` + BUILTIN.map((x) => `<option value="${x.id}">📖 ${esc(x.name)}</option>`).join("") + exts.map((x) => `<option value="${esc(x.id)}">🧩 ${esc(x.name)}</option>`).join("");
   sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "gutenberg";
   $("#extMsg").textContent = exts.length ? "" : "No hay extensiones instaladas.";
 }
@@ -469,6 +523,119 @@ $("#extForm").onsubmit = async (e) => {
   }
 };
 renderExts();
+
+
+/* ---------- navegador de páginas (vista simplificada, sin scripts de la página) ---------- */
+async function saveEpubBuffer(buf, fallbackName) {
+  const u8 = new Uint8Array(buf.slice(0, 2));
+  if (u8[0] !== 0x50 || u8[1] !== 0x4b) throw new Error("ese archivo no es un EPUB");
+  const book = ePub(buf.slice(0));
+  const meta = await book.loaded.metadata;
+  let cover = null;
+  try { const url = await book.coverUrl(); if (url) cover = await (await fetch(url)).blob(); } catch {}
+  await DB.put({
+    id: "web-" + Date.now(), title: meta.title || fallbackName || "Libro", author: meta.creator || "",
+    cover, data: new Blob([buf], { type: "application/epub+zip" }), added: Date.now(),
+  });
+  book.destroy();
+  renderLibrary();
+}
+
+const Web = (() => {
+  const EPUB_RE = /\.epub3?(\.images|\.noimages)?(\?|#|$)/i;
+  let stack = [];
+  const norm = (u) => { u = (u || "").trim(); if (!u) return ""; return /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : "https://" + u; };
+  const nameFrom = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").pop().replace(/\.epub.*$/i, "")) || "Libro"; } catch { return "Libro"; } };
+  const msg = (t) => ($("#webMsg").textContent = t);
+
+  async function downloadBook(url, buf) {
+    try {
+      toast("Descargando…");
+      if (!buf) { const r = await fetch(url); if (!r.ok) throw new Error("HTTP " + r.status); buf = await r.arrayBuffer(); }
+      await saveEpubBuffer(buf, nameFrom(url));
+      toast("✓ Guardado en tu biblioteca");
+    } catch (e) { console.error(e); toast("No se pudo guardar: " + e.message, 4500); }
+  }
+
+  function sanitize(html, base) {
+    const doc = new DOMParser().parseFromString(html, "text/html");
+    const books = [];
+    doc.querySelectorAll("a[href]").forEach((a) => {
+      try {
+        const href = new URL(a.getAttribute("href"), base).href;
+        if (EPUB_RE.test(href) || /epub/i.test(a.getAttribute("type") || "")) books.push({ href, label: (a.textContent || "").trim().slice(0, 80) });
+      } catch {}
+    });
+    doc.querySelectorAll("script,iframe,frame,object,embed,base,meta[http-equiv]").forEach((n) => n.remove());
+    doc.querySelectorAll("*").forEach((n) => {
+      [...n.attributes].forEach((at) => {
+        if (/^on/i.test(at.name)) n.removeAttribute(at.name);
+        else if (/^(href|src|action)$/i.test(at.name) && /^\s*javascript:/i.test(at.value)) n.removeAttribute(at.name);
+      });
+    });
+    const nonce = Math.random().toString(36).slice(2);
+    const head = doc.head || doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
+    const csp = doc.createElement("meta");
+    csp.setAttribute("http-equiv", "Content-Security-Policy");
+    csp.setAttribute("content", `default-src 'none'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; form-action 'none'; script-src 'nonce-${nonce}'`);
+    head.insertBefore(csp, head.firstChild);
+    const b = doc.createElement("base"); b.setAttribute("href", base); head.insertBefore(b, head.firstChild);
+    const s = doc.createElement("script");
+    s.setAttribute("nonce", nonce);
+    s.textContent = "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;e.preventDefault();parent.postMessage({web:1,href:a.href},'*');},true);";
+    (doc.body || doc.documentElement).appendChild(s);
+    return { html: "<!DOCTYPE html>" + doc.documentElement.outerHTML, books };
+  }
+
+  async function go(raw, push = true) {
+    const url = norm(raw);
+    if (!url) return;
+    $("#webUrl").value = url;
+    $("#webBooks").innerHTML = "";
+    msg("Cargando…");
+    try {
+      if (!/^https?:\/\//i.test(url)) throw new Error("solo links http o https");
+      if (EPUB_RE.test(url)) { msg(""); return downloadBook(url); }
+      const r = await fetch(url);
+      if (!r.ok) throw new Error("la página respondió HTTP " + r.status);
+      const ct = (r.headers.get("content-type") || "").toLowerCase();
+      const finalUrl = r.url || url;
+      if (/epub|zip|octet-stream/.test(ct)) { msg(""); return downloadBook(finalUrl, await r.arrayBuffer()); }
+      const text = await r.text();
+      if (/^\s*(<\?xml[^>]*>\s*)?<feed[\s>]/i.test(text) || /<feed[^>]+opds/i.test(text.slice(0, 2000))) {
+        document.querySelector('#tabs [data-view="sourcesView"]').click();
+        $("#srcUrl").value = finalUrl; openSource(finalUrl, true);
+        toast("Es un catálogo: lo abrí en la pestaña OPDS");
+        return;
+      }
+      const { html, books } = sanitize(text, finalUrl);
+      if (push) stack.push(finalUrl);
+      const fr = $("#webFrame");
+      fr.hidden = false; fr.srcdoc = html;
+      msg(books.length ? "" : "No encontré enlaces a EPUB en esta página. Prueba entrando a la ficha de un libro.");
+      const box = $("#webBooks");
+      const seen = new Set();
+      books.filter((b) => !seen.has(b.href) && seen.add(b.href)).slice(0, 30).forEach((b) => {
+        const el = document.createElement("div");
+        el.className = "item";
+        el.innerHTML = `<div class="info"><b>${esc(b.label || nameFrom(b.href))}</b><span>${esc(new URL(b.href).hostname)}</span></div><button>⬇ Descargar</button>`;
+        el.querySelector("button").onclick = () => downloadBook(b.href);
+        box.appendChild(el);
+      });
+    } catch (e) {
+      console.error(e);
+      msg("No pude abrir esa página: " + e.message + ". (En el navegador puede fallar por CORS; en la app instalada funciona mejor.)");
+    }
+  }
+
+  window.addEventListener("message", (e) => {
+    if (e.source !== $("#webFrame").contentWindow || !e.data || !e.data.web) return;
+    go(e.data.href);
+  });
+  $("#webForm").onsubmit = (e) => { e.preventDefault(); go($("#webUrl").value); };
+  $("#webBack").onclick = () => { if (stack.length > 1) { stack.pop(); go(stack[stack.length - 1], false); } };
+  return { go };
+})();
 
 /* ---------- lector ---------- */
 let book, rendition, currentId, locationsReady = false;

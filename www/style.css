@@ -52,3 +52,7 @@ main{flex:1;overflow:auto}
 #extForm{display:flex;gap:6px;margin-bottom:12px}
 #extForm input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}
 #tabs button{font-size:12px}
+#webForm{display:flex;gap:6px;margin-bottom:8px}
+#webForm input{flex:1;min-width:0;padding:10px;border:1px solid #ccc;border-radius:10px;font:inherit}
+#webFrame{width:100%;height:62vh;border:1px solid #ccc;border-radius:10px;background:#fff;margin-top:6px}
+#webFrame[hidden]{display:none}
