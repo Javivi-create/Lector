@@ -699,9 +699,19 @@ async function openReader(id) {
   closePanel();
 
   book = ePub(await rec.data.arrayBuffer());
-  rendition = book.renderTo("viewer", { width: "100%", height: "100%", flow: "paginated", spread: "none", allowScriptedContent: false });
+  rendition = book.renderTo("viewer", { width: "100%", height: "100%", flow: settings.flow === "scroll" ? "scrolled-doc" : "paginated", spread: "none", allowScriptedContent: false });
   Object.entries(THEMES).forEach(([n, t]) => rendition.themes.register(n, { body: { background: t.body.background + " !important", color: t.body.color + " !important" }, "p, div, span, li": { color: t.body.color + " !important" } }));
 
+  $("#viewer").style.overflow = settings.flow === "scroll" ? "auto" : "hidden";
+  // reglas base: evitan texto cortado, imágenes y versos que se salen de la hoja
+  rendition.themes.default({
+    "body": { "margin": "0 !important", "line-height": "1.55 !important", "overflow-wrap": "break-word", "word-wrap": "break-word", "-webkit-text-size-adjust": "100%" },
+    "p, div, span, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, figure, table": { "max-width": "100% !important", "box-sizing": "border-box !important", "overflow-wrap": "anywhere" },
+    "pre": { "white-space": "pre-wrap !important", "max-width": "100% !important" },
+    "img, svg, video": { "max-width": "100% !important", "height": "auto !important" },
+    "blockquote, .poem, .stanza, .verse": { "margin-left": "1em !important", "margin-right": "0 !important" },
+    "p": { "text-align": "left !important", "hyphens": "manual" },
+  });
   // toque en los lados = cambiar de página; deslizar también
   rendition.hooks.content.register((contents) => {
     const d = contents.document;
@@ -709,10 +719,10 @@ async function openReader(id) {
     d.addEventListener("touchstart", (e) => { x0 = e.changedTouches[0].clientX; moved = false; }, { passive: true });
     d.addEventListener("touchend", (e) => {
       const dx = e.changedTouches[0].clientX - x0;
-      if (Math.abs(dx) > 50) { moved = true; dx < 0 ? turn(1) : turn(-1); }
+      if (settings.flow !== "scroll" && Math.abs(dx) > 50) { moved = true; dx < 0 ? turn(1) : turn(-1); }
     }, { passive: true });
     d.addEventListener("click", (e) => {
-      if (moved) return;
+      if (moved || settings.flow === "scroll") return;
       const w = contents.window.innerWidth, x = e.clientX % w;
       if (x < w * 0.3) turn(-1); else if (x > w * 0.7) turn(1);
     });
@@ -732,6 +742,7 @@ async function openReader(id) {
   applySettings();
   const prog = lsGet("prog:" + id, {});
   try { await rendition.display(prog.cfi || undefined); } catch { await rendition.display(); }
+  setTimeout(() => { try { rendition && rendition.resize(); } catch {} }, 350);
   rec.lastRead = Date.now(); DB.put(rec);
 
   book.ready.then(() => book.locations.generate(1200)).then(() => {
@@ -774,6 +785,8 @@ $("#setBtn").onclick = () => {
     <div class="opts"><button id="sMinus">A−</button><button id="sPlus">A+</button></div>
     <p>Tema</p>
     <div class="opts">${Object.keys(THEMES).map((t) => `<button data-t="${t}" class="${settings.theme === t ? "on" : ""}">${t}</button>`).join("")}</div>
+    <p>Modo de lectura</p>
+    <div class="opts"><button data-m="page" class="${settings.flow !== "scroll" ? "on" : ""}">Páginas</button><button data-m="scroll" class="${settings.flow === "scroll" ? "on" : ""}">Desplazar</button></div>
     <p>Animación de página</p>
     <div class="opts"><button data-a="1" class="${settings.anim !== false ? "on" : ""}">Sí</button><button data-a="0" class="${settings.anim === false ? "on" : ""}">No</button></div>
     <p>Fuente</p>
@@ -782,6 +795,12 @@ $("#setBtn").onclick = () => {
   b.querySelector("#sMinus").onclick = () => { settings.size = Math.max(70, settings.size - 10); applySettings(); };
   b.querySelector("#sPlus").onclick = () => { settings.size = Math.min(220, settings.size + 10); applySettings(); };
   b.querySelectorAll("[data-t]").forEach((x) => (x.onclick = () => { settings.theme = x.dataset.t; applySettings(); $("#setBtn").click(); }));
+  b.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => {
+    settings.flow = x.dataset.m; lsSet("settings", settings);
+    const id = currentId; closePanel();
+    try { rendition && rendition.destroy(); book && book.destroy(); } catch {}
+    openReader(id);
+  }));
   b.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { settings.anim = x.dataset.a === "1"; lsSet("settings", settings); $("#setBtn").click(); }));
   b.querySelectorAll("[data-f]").forEach((x) => (x.onclick = () => { settings.font = x.dataset.f; applySettings(); $("#setBtn").click(); }));
 };

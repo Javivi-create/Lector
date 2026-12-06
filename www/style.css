@@ -80,3 +80,4 @@ body{font-family:Georgia,"Times New Roman",serif}
 #viewer{margin:6px 8px;border-radius:4px;box-shadow:0 0 0 1px #0004,0 8px 20px #000a;position:relative;overflow:hidden}
 #viewer::after{content:"";position:absolute;inset:0;pointer-events:none;z-index:5;background:linear-gradient(90deg,#0000002e,transparent 7%,transparent 93%,#0000001f)}
 #readerBottom{background:transparent;color:#d9c7a6}
+#viewer .epub-container{max-width:100%}
