@@ -110,7 +110,28 @@ async function fetchBin(url, headers = {}) {
   return r.arrayBuffer();
 }
 const fetchBlob = async (u) => new Blob([await fetchBin(u)], { type: "image/jpeg" });
-const epubBlob = async (u) => new Blob([await fetchBin(u)], { type: "application/epub+zip" });
+// Gutenberg: probamos primero las rutas de archivos fijos (más estables) y reintentamos si el servidor falla
+function epubCandidates(u) {
+  const m = u.match(/gutenberg\.org\/ebooks\/(\d+)\.epub/i);
+  if (!m) return [u];
+  const id = m[1], base = `https://www.gutenberg.org/cache/epub/${id}/pg${id}`;
+  return [base + "-images.epub", base + ".epub", u];
+}
+async function epubBlob(u) {
+  let lastErr;
+  for (const url of epubCandidates(u)) {
+    for (let t = 0; t < 2; t++) {
+      try { return new Blob([await fetchBin(url)], { type: "application/epub+zip" }); }
+      catch (e) {
+        lastErr = e;
+        const retryable = /HTTP (5\d\d|429)/.test(String(e.message));
+        if (!retryable) break;
+        await new Promise((r) => setTimeout(r, 1500));
+      }
+    }
+  }
+  throw lastErr;
+}
 
 /* ---------- IndexedDB (libros guardados sin conexión) ---------- */
 const DB = (() => {
