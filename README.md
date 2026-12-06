@@ -1,0 +1,20 @@
+# Lector
+
+App Android para leer EPUB: busca y descarga libros gratis de Project Gutenberg (vía Gutendex) o de cualquier catálogo OPDS que agregues, guárdalos sin conexión, importa los tuyos, marcadores, temas y progreso.
+
+## Obtener el APK
+1. Sube esta carpeta a un repo de GitHub (rama `main`).
+2. Ve a **Actions → Compilar APK** (corre solo al hacer push).
+3. Al terminar, descarga el artefacto `lector-apk`, descomprime e instala `app-debug.apk` en tu Android (permite "orígenes desconocidos").
+
+## Probar en el navegador
+```
+npm install && npm run build
+npx serve www
+```
+En el navegador, algunas descargas pueden fallar por CORS; en el APK funcionan (usa HTTP nativo).
+
+## Extensiones
+En la pestaña **Extensiones** pegas el link a un archivo `.js` (por ejemplo `https://raw.githubusercontent.com/TU_USUARIO/lector/main/extensions/gutenberg.js`).
+Cada extensión corre en un sandbox sin acceso a tu biblioteca y solo puede conectarse a los dominios que declara y tú aceptas. Mira `extensions/PLANTILLA.js`.
+Aun así es código de terceros: instala solo extensiones de gente de confianza y con contenido legal.

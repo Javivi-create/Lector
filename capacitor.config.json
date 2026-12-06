@@ -1,0 +1,8 @@
+{
+  "appId": "com.ejemplo.lector",
+  "appName": "Lector",
+  "webDir": "www",
+  "plugins": {
+    "CapacitorHttp": { "enabled": true }
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "name": "lector",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "vendor": "mkdir -p www/vendor && cp node_modules/jszip/dist/jszip.min.js www/vendor/ && cp node_modules/epubjs/dist/epub.min.js www/vendor/",
+    "build": "npm run vendor"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.0.0",
+    "@capacitor/core": "^6.0.0",
+    "epubjs": "^0.3.93",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.0.0"
+  }
+}
