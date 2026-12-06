@@ -25,3 +25,6 @@ Project Gutenberg, Wikisource (es/en) y Open Library (libros de acceso libre). S
 ## Navegador
 La pestaña **Navegar** abre cualquier link, muestra la página (sin ejecutar sus scripts) y lista los EPUB que encuentre para descargarlos a la biblioteca.
 Úsala solo con contenido que tengas derecho a descargar.
+
+## Estilo
+Tema de libro: biblioteca como estantería, lector con sombra de lomo y animación de pasar página (se puede apagar en **Aa → Animación de página**). Los colores están al inicio de `www/style.css` y al final del archivo, en "Tema libro".

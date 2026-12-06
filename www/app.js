@@ -61,7 +61,7 @@ async function renderLibrary() {
     const el = document.createElement("div");
     el.className = "book";
     let coverHtml = esc(b.title);
-    el.innerHTML = `<div class="cover">${coverHtml}</div>
+    el.innerHTML = `<div class="cover">${coverHtml}</div><div class="plank"></div>
       <div class="meta"><b>${esc(b.title)}</b>${esc(b.author || "")}</div>
       <div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>
       <button class="del" title="Eliminar">🗑</button>`;
@@ -656,6 +656,38 @@ function applySettings() {
   lsSet("settings", settings);
 }
 
+
+/* ---------- animación de pasar página ---------- */
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let turning = false;
+async function turn(dir) {
+  if (!rendition || turning) return;
+  const go = () => (dir > 0 ? rendition.next() : rendition.prev());
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (settings.anim === false || reduce) return go();
+  turning = true;
+  const v = $("#viewer");
+  try {
+    v.style.transformOrigin = dir > 0 ? "left center" : "right center";
+    v.style.transition = "transform .22s ease-in, filter .22s";
+    v.style.transform = `perspective(1400px) rotateY(${dir > 0 ? -80 : 80}deg)`;
+    v.style.filter = "brightness(.7)";
+    await sleep(220);
+    await go();
+    v.style.transition = "none";
+    v.style.transform = "none";
+    v.style.opacity = "0";
+    v.style.filter = "none";
+    void v.offsetWidth;
+    v.style.transition = "opacity .2s ease-out";
+    v.style.opacity = "1";
+    await sleep(200);
+  } finally {
+    v.style.transition = ""; v.style.transform = ""; v.style.opacity = ""; v.style.filter = "";
+    turning = false;
+  }
+}
+
 async function openReader(id) {
   const rec = await DB.get(id);
   if (!rec) return;
@@ -677,18 +709,18 @@ async function openReader(id) {
     d.addEventListener("touchstart", (e) => { x0 = e.changedTouches[0].clientX; moved = false; }, { passive: true });
     d.addEventListener("touchend", (e) => {
       const dx = e.changedTouches[0].clientX - x0;
-      if (Math.abs(dx) > 50) { moved = true; dx < 0 ? rendition.next() : rendition.prev(); }
+      if (Math.abs(dx) > 50) { moved = true; dx < 0 ? turn(1) : turn(-1); }
     }, { passive: true });
     d.addEventListener("click", (e) => {
       if (moved) return;
       const w = contents.window.innerWidth, x = e.clientX % w;
-      if (x < w * 0.3) rendition.prev(); else if (x > w * 0.7) rendition.next();
+      if (x < w * 0.3) turn(-1); else if (x > w * 0.7) turn(1);
     });
   });
   document.onkeydown = (e) => {
     if ($("#reader").hidden) return;
-    if (e.key === "ArrowRight") rendition.next();
-    if (e.key === "ArrowLeft") rendition.prev();
+    if (e.key === "ArrowRight") turn(1);
+    if (e.key === "ArrowLeft") turn(-1);
   };
 
   rendition.on("relocated", (loc) => {
@@ -742,12 +774,15 @@ $("#setBtn").onclick = () => {
     <div class="opts"><button id="sMinus">A−</button><button id="sPlus">A+</button></div>
     <p>Tema</p>
     <div class="opts">${Object.keys(THEMES).map((t) => `<button data-t="${t}" class="${settings.theme === t ? "on" : ""}">${t}</button>`).join("")}</div>
+    <p>Animación de página</p>
+    <div class="opts"><button data-a="1" class="${settings.anim !== false ? "on" : ""}">Sí</button><button data-a="0" class="${settings.anim === false ? "on" : ""}">No</button></div>
     <p>Fuente</p>
     <div class="opts"><button data-f="serif" class="${settings.font === "serif" ? "on" : ""}">Serif</button><button data-f="sans" class="${settings.font === "sans" ? "on" : ""}">Sans</button></div>`);
   const b = $("#panelBody");
   b.querySelector("#sMinus").onclick = () => { settings.size = Math.max(70, settings.size - 10); applySettings(); };
   b.querySelector("#sPlus").onclick = () => { settings.size = Math.min(220, settings.size + 10); applySettings(); };
   b.querySelectorAll("[data-t]").forEach((x) => (x.onclick = () => { settings.theme = x.dataset.t; applySettings(); $("#setBtn").click(); }));
+  b.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { settings.anim = x.dataset.a === "1"; lsSet("settings", settings); $("#setBtn").click(); }));
   b.querySelectorAll("[data-f]").forEach((x) => (x.onclick = () => { settings.font = x.dataset.f; applySettings(); $("#setBtn").click(); }));
 };
 
