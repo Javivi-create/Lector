@@ -32,3 +32,6 @@ Tema de libro: biblioteca como estantería, lector con sombra de lomo y animaci�
 ## AO3
 Pestaña **AO3**: busca obras, descarga el EPUB oficial que ofrece cada autor, y opcionalmente inicia sesión para ver obras que piden cuenta, tus marcadores, "para después" e historial.
 La contraseña se envía solo a archiveofourown.org y no se guarda. Funciona solo en la app instalada (APK). Las peticiones se espacian para no saturar AO3.
+
+## Ajustes
+El botón ⚙️ de arriba abre los ajustes: tema de color (Biblioteca, Medianoche, Océano, Atardecer, Bosque, Oscuro), color de acento, tamaño de portadas, esquinas, estantería, tipo de letra, opciones de lectura e idioma de búsqueda por defecto.

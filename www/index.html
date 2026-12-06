@@ -12,6 +12,7 @@
 <div id="app">
   <header id="bar">
     <h1 id="title">Biblioteca</h1>
+    <button id="gearBtn" title="Ajustes">⚙️</button>
     <button id="importBtn" title="Importar EPUB">＋</button>
     <input id="fileInput" type="file" accept=".epub,application/epub+zip" hidden>
   </header>
@@ -124,6 +125,11 @@
       <div class="panelHead"><b id="panelTitle"></b><button id="panelClose">✕</button></div>
       <div id="panelBody"></div>
     </aside>
+  </div>
+
+  <div id="settings" hidden>
+    <div class="sHead"><button id="sClose">←</button><b>Ajustes</b></div>
+    <div id="sBody"></div>
   </div>
 
   <div id="toast" hidden></div>

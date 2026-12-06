@@ -13,6 +13,83 @@ const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
+
+/* ---------- apariencia y ajustes de la app ---------- */
+const UI_THEMES = {
+  clasico:   { name: "Biblioteca", bg: "#f3e9d2", fg: "#3b2f25", card: "#fffaf0", muted: "#7a6a58", accent: "#d9480f", bar1: "#6b4226", bar2: "#43270f", lib1: "#24160d", lib2: "#4a2f1c", plank1: "#c8914f", plank2: "#6a4220", onbar: "#ffd88a" },
+  medianoche:{ name: "Medianoche", bg: "#130d27", fg: "#efe9ff", card: "#221842", muted: "#a79bd1", accent: "#a855f7", bar1: "#3b1a7a", bar2: "#1a0b3b", lib1: "#0b061a", lib2: "#26134f", plank1: "#8b5cf6", plank2: "#3b0764", onbar: "#f0abfc" },
+  oceano:    { name: "Océano", bg: "#e4f6fb", fg: "#0b2a3a", card: "#ffffff", muted: "#4b7a8f", accent: "#0891b2", bar1: "#0ea5c6", bar2: "#0c4a6e", lib1: "#041d2e", lib2: "#0a4f73", plank1: "#7be8f9", plank2: "#0e7490", onbar: "#cffafe" },
+  atardecer: { name: "Atardecer", bg: "#fff0e3", fg: "#4a1d0a", card: "#fffaf5", muted: "#9a5b3c", accent: "#f43f5e", bar1: "#f97316", bar2: "#be123c", lib1: "#3b0a1f", lib2: "#8a2243", plank1: "#fdba74", plank2: "#9f1239", onbar: "#fff4cc" },
+  bosque:    { name: "Bosque", bg: "#e8f4df", fg: "#183020", card: "#f8fcf4", muted: "#5d7a5f", accent: "#16a34a", bar1: "#22863a", bar2: "#14532d", lib1: "#0a2012", lib2: "#1f5232", plank1: "#b5c99a", plank2: "#4d6a3c", onbar: "#d9f99d" },
+  oscuro:    { name: "Oscuro", bg: "#0f1115", fg: "#e6e8ee", card: "#1a1d24", muted: "#8b93a3", accent: "#3b82f6", bar1: "#1f2937", bar2: "#0b0f17", lib1: "#07090d", lib2: "#161b25", plank1: "#475569", plank2: "#1e293b", onbar: "#93c5fd" },
+};
+const UI_DEFAULT = { theme: "clasico", accent: "", cover: 105, radius: 12, shelf: true, font: "serif", lang: "es" };
+let ui = { ...UI_DEFAULT, ...lsGet("ui", {}) };
+const saveUI = () => lsSet("ui", ui);
+const FONTS = { serif: 'Georgia,"Times New Roman",serif', sans: "system-ui,-apple-system,Roboto,sans-serif", mono: "ui-monospace,Menlo,Consolas,monospace" };
+
+function applyUI() {
+  const t = UI_THEMES[ui.theme] || UI_THEMES.clasico;
+  const r = document.documentElement.style;
+  const accent = ui.accent || t.accent;
+  ["bg", "fg", "card", "muted", "bar1", "bar2", "lib1", "lib2", "plank1", "plank2", "onbar"].forEach((k) => r.setProperty("--" + k, t[k]));
+  r.setProperty("--accent", accent);
+  r.setProperty("--bar", t.bar2);
+  r.setProperty("--cover", ui.cover + "px");
+  r.setProperty("--r", ui.radius + "px");
+  document.body.dataset.shelf = ui.shelf ? "on" : "off";
+  document.body.style.fontFamily = FONTS[ui.font] || FONTS.serif;
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.setAttribute("content", t.bar2);
+}
+
+function openSettings() {
+  const box = $("#settings"), keep = box.scrollTop;
+  const chips = (id, items, cur) => `<div class="chips" id="${id}">${items.map(([k, label, c]) => `<button data-k="${k}" class="${String(cur) === String(k) ? "on" : ""}" ${c ? `style="--c:${c}"` : ""}>${label}</button>`).join("")}</div>`;
+  const S = typeof settings !== "undefined" ? settings : { size: 100, theme: "claro", font: "serif" };
+  $("#sBody").innerHTML = `
+    <h3>🎨 Apariencia</h3>
+    <p>Tema</p>${chips("cTheme", Object.entries(UI_THEMES).map(([k, v]) => [k, v.name, v.accent]), ui.theme)}
+    <p>Color de acento <input type="color" id="cAccent" value="${ui.accent || UI_THEMES[ui.theme].accent}"> <button id="cAccentReset" class="ghost">Usar el del tema</button></p>
+    <p>Tamaño de portadas: <b id="vCover">${ui.cover}</b> px</p><input type="range" id="cCover" min="80" max="170" value="${ui.cover}">
+    <p>Esquinas redondeadas: <b id="vRad">${ui.radius}</b> px</p><input type="range" id="cRad" min="0" max="26" value="${ui.radius}">
+    <p>Letra de la app</p>${chips("cFont", [["serif", "Serif"], ["sans", "Sans"], ["mono", "Mono"]], ui.font)}
+    <p>Estantería de madera</p>${chips("cShelf", [["1", "Sí"], ["0", "No"]], ui.shelf ? "1" : "0")}
+
+    <h3>📖 Lectura</h3>
+    <p>Tamaño de letra: <b id="vSize">${S.size}</b>%</p><input type="range" id="rSize" min="70" max="220" step="10" value="${S.size}">
+    <p>Fondo del libro</p>${chips("rTheme", [["claro", "Claro"], ["sepia", "Sepia"], ["oscuro", "Oscuro"]], S.theme)}
+    <p>Letra del libro</p>${chips("rFont", [["serif", "Serif"], ["sans", "Sans"]], S.font)}
+    <p>Modo</p>${chips("rFlow", [["page", "Páginas"], ["scroll", "Desplazar"]], S.flow === "scroll" ? "scroll" : "page")}
+    <p>Animación al pasar página</p>${chips("rAnim", [["1", "Sí"], ["0", "No"]], S.anim === false ? "0" : "1")}
+
+    <h3>🔎 Búsqueda</h3>
+    <p>Idioma por defecto (Gutenberg)</p>${chips("cLang", [["es", "Español"], ["en", "English"], ["fr", "Français"], ["pt", "Português"], ["", "Todos"]], ui.lang)}
+
+    <h3>🧹 Otros</h3>
+    <button id="sReset" class="ghost">Restablecer ajustes de apariencia</button>`;
+  const $$ = (s) => $("#sBody").querySelector(s);
+  const onChips = (id, fn) => $$(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { fn(b.dataset.k); openSettings(); }));
+  const readerSave = () => { lsSet("settings", settings); try { applySettings(); } catch {} };
+  onChips("#cTheme", (k) => { ui.theme = k; ui.accent = ""; saveUI(); applyUI(); });
+  $$("#cAccent").oninput = (e) => { ui.accent = e.target.value; saveUI(); applyUI(); };
+  $$("#cAccentReset").onclick = () => { ui.accent = ""; saveUI(); applyUI(); openSettings(); };
+  $$("#cCover").oninput = (e) => { ui.cover = +e.target.value; $$("#vCover").textContent = ui.cover; saveUI(); applyUI(); };
+  $$("#cRad").oninput = (e) => { ui.radius = +e.target.value; $$("#vRad").textContent = ui.radius; saveUI(); applyUI(); };
+  onChips("#cFont", (k) => { ui.font = k; saveUI(); applyUI(); });
+  onChips("#cShelf", (k) => { ui.shelf = k === "1"; saveUI(); applyUI(); });
+  $$("#rSize").oninput = (e) => { settings.size = +e.target.value; $$("#vSize").textContent = settings.size; readerSave(); };
+  onChips("#rTheme", (k) => { settings.theme = k; readerSave(); });
+  onChips("#rFont", (k) => { settings.font = k; readerSave(); });
+  onChips("#rFlow", (k) => { settings.flow = k; lsSet("settings", settings); });
+  onChips("#rAnim", (k) => { settings.anim = k === "1"; lsSet("settings", settings); });
+  onChips("#cLang", (k) => { ui.lang = k; saveUI(); $("#lang").value = k; });
+  $$("#sReset").onclick = () => { ui = { ...UI_DEFAULT }; saveUI(); applyUI(); openSettings(); toast("Apariencia restablecida"); };
+  box.hidden = false; box.scrollTop = keep;
+}
+$("#gearBtn").onclick = openSettings;
+$("#sClose").onclick = () => { $("#settings").hidden = true; renderLibrary(); };
+
 /* ---------- IndexedDB (libros guardados sin conexión) ---------- */
 const DB = (() => {
   let db;
@@ -70,6 +147,10 @@ async function renderLibrary() {
       img.src = b.cover instanceof Blob ? URL.createObjectURL(b.cover) : b.cover;
       img.onload = () => { const c = el.querySelector(".cover"); c.innerHTML = ""; c.appendChild(img); };
     }
+    const hue = Math.abs([...b.title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 360;
+    const cv = el.querySelector(".cover");
+    cv.style.background = `linear-gradient(145deg,hsl(${hue} 72% 56%),hsl(${(hue + 45) % 360} 72% 34%))`;
+    cv.style.color = "#fff"; cv.style.textShadow = "0 1px 4px #0009";
     el.querySelector(".cover").onclick = el.querySelector(".meta").onclick = () => openReader(b.id);
     el.querySelector(".del").onclick = async (e) => {
       e.stopPropagation();
@@ -715,11 +796,13 @@ async function ao3Load(url, append) {
   if (!append) $("#ao3Results").innerHTML = "";
   try {
     const t = await (await ao3fetch(url)).text();
+    if (/Just a moment|cf-challenge|cf_chl|Checking your browser/i.test(t)) throw new Error("AO3 pide una verificación anti-bot (Cloudflare) que la app no puede pasar");
+    if (/Retry later|too many requests|Please wait/i.test(t.slice(0, 3000)) && !/class="work blurb/.test(t)) throw new Error("AO3 está saturado o te pidió esperar; prueba en unos minutos");
     const doc = parseHtml(t);
     if (doc.querySelector('form[action="/users/login"]') && /\/users\/[^\/]+\/(bookmarks|readings)/.test(url)) throw new Error("tu sesión caducó, entra de nuevo");
     const { works, next } = parseWorks(doc);
     ao3NextUrl = next; $("#ao3More").hidden = !next;
-    ao3Msg(works.length || append ? "" : "Sin resultados.");
+    ao3Msg(works.length || append ? "" : "AO3 respondió pero no encontré obras en la página (¿sin resultados, o cambió su diseño?).");
     const have = new Set((await DB.all()).map((b) => b.id));
     works.forEach((w) => {
       const el = document.createElement("div");
@@ -757,7 +840,7 @@ $("#ao3Search").onsubmit = (e) => {
   e.preventDefault();
   const q = $("#ao3Q").value.trim(), lang = $("#ao3Lang").value;
   if (!q) return ao3Msg("Escribe algo para buscar.");
-  const p = new URLSearchParams({ "work_search[query]": q });
+  const p = new URLSearchParams({ "work_search[query]": q, commit: "Search" });
   if (lang) p.set("work_search[language_id]", lang);
   ao3Load(`${AO3}/works/search?${p}`, false);
 };
@@ -963,4 +1046,6 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 renderLibrary();
-search(API + "?languages=es", false);
+$("#lang").value = ui.lang;
+applyUI();
+search(API + (ui.lang ? "?languages=" + ui.lang : ""), false);
