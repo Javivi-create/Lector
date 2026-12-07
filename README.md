@@ -35,3 +35,6 @@ La contraseña se envía solo a archiveofourown.org y no se guarda. Funciona sol
 
 ## Ajustes
 El botón ⚙️ de arriba abre los ajustes: tema de color (Biblioteca, Medianoche, Océano, Atardecer, Bosque, Oscuro), color de acento, tamaño de portadas, esquinas, estantería, tipo de letra, opciones de lectura e idioma de búsqueda por defecto.
+
+## Navegador (mejorado)
+Barra inteligente (link o texto para buscar en la web), atrás/adelante/recargar, favoritos (mantén presionado uno para quitarlo), barra de progreso, formularios de búsqueda GET y detección de EPUB y posibles descargas.

@@ -42,13 +42,21 @@
     </section>
     <section id="webView" class="view">
       <form id="webForm">
-        <input id="webUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega cualquier link de una página">
+        <input id="webUrl" type="text" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Pega un link o escribe para buscar en la web">
         <button type="submit">Ir</button>
       </form>
-      <div class="opts"><button id="webBack">← Atrás</button></div>
+      <div id="webTools">
+        <button id="webBack" title="Atrás">←</button>
+        <button id="webFwd" title="Adelante">→</button>
+        <button id="webReload" title="Recargar">⟳</button>
+        <button id="webFav" title="Favorito">☆</button>
+        <button id="webFull" title="Agrandar">⤢</button>
+      </div>
+      <div id="webProg"><i></i></div>
+      <div id="webFavs" class="chips"></div>
       <div id="webBooks" class="list"></div>
       <iframe id="webFrame" sandbox="allow-scripts" hidden></iframe>
-      <p id="webMsg" class="muted">Pega el link de una página con libros. Verás la página aquí y podrás descargar los EPUB que encuentre.</p>
+      <p id="webMsg" class="muted">Pega el link de una página con libros, o escribe algo para buscar. Verás la página aquí y podrás guardar los EPUB que encuentre.</p>
     </section>
 
     <section id="ao3View" class="view">

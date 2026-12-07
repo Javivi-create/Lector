@@ -114,3 +114,11 @@ button.ghost{background:transparent;color:var(--fg);border:2px solid #0003;box-s
 #ao3More{display:block;margin:10px auto}
 #tabs button{font-size:11px;padding:12px 2px}
 [hidden]{display:none !important}
+#webTools{display:flex;gap:6px;margin:8px 0 4px}
+#webTools button{flex:1;padding:8px 0;font-size:18px}
+#webTools button:disabled{opacity:.35}
+#webProg{height:3px;background:#0002;border-radius:2px;overflow:hidden;margin:4px 0 8px}
+#webProg i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+#webFavs{margin-bottom:8px}
+#webFavs:empty{display:none}
+#webFrame.tall{height:78vh}

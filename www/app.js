@@ -255,11 +255,17 @@ async function refreshSearchButtons() {
   });
 }
 
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("el servidor tardó demasiado")), ms))]);
+let searching = false;
 async function search(url, append) {
+  if (searching) return;
+  searching = true;
+  url = url.replace(/^http:\/\//i, "https://");
   $("#searchMsg").textContent = "Buscando…";
+  $("#moreBtn").disabled = true;
   try {
-    const r = await fetch(url);
-    if (!r.ok) throw new Error(r.status);
+    const r = await withTimeout(fetch(url), 25000);
+    if (!r.ok) throw new Error("HTTP " + r.status);
     const data = await r.json();
     nextUrl = data.next;
     if (!append) $("#results").innerHTML = "";
@@ -281,7 +287,10 @@ async function search(url, append) {
     refreshSearchButtons();
   } catch (e) {
     console.error(e);
-    $("#searchMsg").textContent = "No se pudo buscar. Revisa tu conexión.";
+    $("#searchMsg").textContent = "No se pudo buscar: " + (e.message || e) + ". Toca " + (append ? "Ver más" : "Buscar") + " para reintentar.";
+  } finally {
+    searching = false;
+    $("#moreBtn").disabled = false;
   }
 }
 
@@ -661,29 +670,47 @@ async function saveEpubBuffer(buf, fallbackName, fixedId) {
 
 const Web = (() => {
   const EPUB_RE = /\.epub3?(\.images|\.noimages)?(\?|#|$)/i;
-  let stack = [];
-  const norm = (u) => { u = (u || "").trim(); if (!u) return ""; return /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : "https://" + u; };
-  const nameFrom = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").pop().replace(/\.epub.*$/i, "")) || "Libro"; } catch { return "Libro"; } };
+  let hist = [], pos = -1, curTitle = "", curUrl = "";
+  const favs = () => lsGet("webfavs", []);
   const msg = (t) => ($("#webMsg").textContent = t);
+  const nameFrom = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").pop().replace(/\.epub.*$/i, "")) || "Libro"; } catch { return "Libro"; } };
+  const prog = (p) => { $("#webProg i").style.width = p + "%"; };
 
-  async function downloadBook(url, buf) {
+  // link, dominio suelto o texto para buscar en la web
+  function norm(raw) {
+    raw = (raw || "").trim();
+    if (!raw) return "";
+    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return raw.replace(/^http:\/\//i, "https://");
+    if (/^[^\s\/]+\.[a-z]{2,}([\/?#].*)?$/i.test(raw)) return "https://" + raw;
+    return "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(raw);
+  }
+
+  async function downloadBook(url, btn) {
     try {
+      if (btn) { btn.disabled = true; btn.textContent = "Descargando…"; }
       toast("Descargando…");
-      if (!buf) buf = await fetchBin(url);
-      await saveEpubBuffer(buf, nameFrom(url));
+      await saveEpubBuffer(await fetchBin(url), nameFrom(url));
+      if (btn) { btn.textContent = "✓ Guardado"; btn.className = "done"; }
       toast("✓ Guardado en tu biblioteca");
-    } catch (e) { console.error(e); toast("No se pudo guardar: " + e.message, 4500); }
+    } catch (e) {
+      console.error(e);
+      if (btn) { btn.disabled = false; btn.textContent = "⬇ Descargar"; }
+      toast("No se pudo guardar: " + (e.message || e), 4500);
+    }
   }
 
   function sanitize(html, base) {
     const doc = new DOMParser().parseFromString(html, "text/html");
-    const books = [];
+    const books = [], hints = [];
     doc.querySelectorAll("a[href]").forEach((a) => {
       try {
         const href = new URL(a.getAttribute("href"), base).href;
-        if (EPUB_RE.test(href) || /epub/i.test(a.getAttribute("type") || "")) books.push({ href, label: (a.textContent || "").trim().slice(0, 80) });
+        const label = (a.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
+        if (EPUB_RE.test(href) || /epub/i.test(a.getAttribute("type") || "")) books.push({ href, label });
+        else if (/epub/i.test(label) || /epub/i.test(href)) hints.push({ href, label });
       } catch {}
     });
+    const title = (doc.querySelector("title")?.textContent || "").trim();
     doc.querySelectorAll("script,iframe,frame,object,embed,base,meta[http-equiv]").forEach((n) => n.remove());
     doc.querySelectorAll("*").forEach((n) => {
       [...n.attributes].forEach((at) => {
@@ -700,58 +727,104 @@ const Web = (() => {
     const b = doc.createElement("base"); b.setAttribute("href", base); head.insertBefore(b, head.firstChild);
     const s = doc.createElement("script");
     s.setAttribute("nonce", nonce);
-    s.textContent = "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;e.preventDefault();parent.postMessage({web:1,href:a.href},'*');},true);";
+    s.textContent =
+      "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;e.preventDefault();parent.postMessage({web:1,href:a.href},'*');},true);" +
+      // formularios de búsqueda (método GET) funcionan; POST no
+      "document.addEventListener('submit',function(e){e.preventDefault();var f=e.target;if((f.method||'get').toLowerCase()!=='get'){parent.postMessage({web:1,error:'post'},'*');return;}" +
+      "var u=new URL(f.getAttribute('action')||document.baseURI,document.baseURI);var p=new URLSearchParams();new FormData(f).forEach(function(v,k){if(typeof v==='string')p.append(k,v);});u.search=p.toString();parent.postMessage({web:1,href:u.href},'*');},true);";
     (doc.body || doc.documentElement).appendChild(s);
-    return { html: "<!DOCTYPE html>" + doc.documentElement.outerHTML, books };
+    return { html: "<!DOCTYPE html>" + doc.documentElement.outerHTML, books, hints, title };
   }
 
-  async function go(raw, push = true) {
+  function renderBooks(list, hintsMode) {
+    const box = $("#webBooks");
+    const seen = new Set();
+    list.filter((b) => !seen.has(b.href) && seen.add(b.href)).slice(0, 30).forEach((b) => {
+      const el = document.createElement("div");
+      el.className = "item";
+      let host = ""; try { host = new URL(b.href).hostname; } catch {}
+      el.innerHTML = `<div class="info"><b>${esc(b.label || nameFrom(b.href))}</b><span>${hintsMode ? "Posible descarga · " : ""}${esc(host)}</span></div><button>⬇ Descargar</button>`;
+      el.querySelector("button").onclick = (ev) => downloadBook(b.href, ev.target);
+      box.appendChild(el);
+    });
+  }
+
+  function updateUI() {
+    $("#webBack").disabled = pos <= 0;
+    $("#webFwd").disabled = pos >= hist.length - 1;
+    const isFav = favs().some((f) => f.url === curUrl);
+    $("#webFav").textContent = isFav ? "★" : "☆";
+    const box = $("#webFavs");
+    box.innerHTML = "";
+    favs().forEach((f, i) => {
+      const b = document.createElement("button");
+      b.textContent = f.title.slice(0, 22) || new URL(f.url).hostname;
+      b.onclick = () => go(f.url);
+      b.oncontextmenu = (e) => { e.preventDefault(); const a = favs(); a.splice(i, 1); lsSet("webfavs", a); updateUI(); };
+      let timer; b.ontouchstart = () => { timer = setTimeout(() => { if (confirm("¿Quitar este favorito?")) { const a = favs(); a.splice(i, 1); lsSet("webfavs", a); updateUI(); } }, 700); };
+      b.ontouchend = () => clearTimeout(timer);
+      box.appendChild(b);
+    });
+  }
+
+  async function go(raw, mode = "push") {
     const url = norm(raw);
     if (!url) return;
     $("#webUrl").value = url;
     $("#webBooks").innerHTML = "";
-    msg("Cargando…");
+    msg("Cargando…"); prog(25);
     try {
       if (!/^https?:\/\//i.test(url)) throw new Error("solo links http o https");
-      if (EPUB_RE.test(url)) { msg(""); return downloadBook(url); }
-      const r = await fetch(url);
+      if (EPUB_RE.test(url)) { msg(""); prog(0); return downloadBook(url); }
+      const r = await withTimeout(fetch(url, { credentials: "include" }), 30000);
+      prog(60);
       if (!r.ok) throw new Error("la página respondió HTTP " + r.status);
       const ct = (r.headers.get("content-type") || "").toLowerCase();
       const finalUrl = r.url || url;
-      if (/epub|zip|octet-stream/.test(ct)) { msg(""); return downloadBook(finalUrl); }
+      if (/epub|zip|octet-stream/.test(ct)) { msg(""); prog(0); return downloadBook(finalUrl); }
+      if (/pdf/.test(ct)) throw new Error("es un PDF; la app solo guarda EPUB");
       const text = await r.text();
       if (/^\s*(<\?xml[^>]*>\s*)?<feed[\s>]/i.test(text) || /<feed[^>]+opds/i.test(text.slice(0, 2000))) {
         document.querySelector('#tabs [data-view="sourcesView"]').click();
         $("#srcUrl").value = finalUrl; openSource(finalUrl, true);
         toast("Es un catálogo: lo abrí en la pestaña OPDS");
-        return;
+        prog(0); return;
       }
-      const { html, books } = sanitize(text, finalUrl);
-      if (push) stack.push(finalUrl);
+      if (/Just a moment|cf-challenge|cf_chl|Checking your browser/i.test(text.slice(0, 4000))) throw new Error("la página pide una verificación anti-bot que este navegador simple no puede pasar");
+      const { html, books, hints, title } = sanitize(text, finalUrl);
+      curUrl = finalUrl; curTitle = title;
+      if (mode === "push") { hist = hist.slice(0, pos + 1); hist.push(finalUrl); pos = hist.length - 1; }
       const fr = $("#webFrame");
       fr.hidden = false; fr.srcdoc = html;
-      msg(books.length ? "" : "No encontré enlaces a EPUB en esta página. Prueba entrando a la ficha de un libro.");
-      const box = $("#webBooks");
-      const seen = new Set();
-      books.filter((b) => !seen.has(b.href) && seen.add(b.href)).slice(0, 30).forEach((b) => {
-        const el = document.createElement("div");
-        el.className = "item";
-        el.innerHTML = `<div class="info"><b>${esc(b.label || nameFrom(b.href))}</b><span>${esc(new URL(b.href).hostname)}</span></div><button>⬇ Descargar</button>`;
-        el.querySelector("button").onclick = () => downloadBook(b.href);
-        box.appendChild(el);
-      });
+      prog(100); setTimeout(() => prog(0), 400);
+      renderBooks(books, false);
+      if (!books.length) renderBooks(hints, true);
+      msg(books.length || hints.length ? "" : "No encontré enlaces a EPUB en esta página. Entra a la ficha de un libro o prueba con otra página.");
+      updateUI();
     } catch (e) {
-      console.error(e);
-      msg("No pude abrir esa página: " + e.message + ". (En el navegador puede fallar por CORS; en la app instalada funciona mejor.)");
+      console.error(e); prog(0);
+      msg("No pude abrir esa página: " + (e.message || e) + ". (En el navegador puede fallar por CORS; en la app instalada funciona mejor.)");
     }
   }
 
   window.addEventListener("message", (e) => {
     if (e.source !== $("#webFrame").contentWindow || !e.data || !e.data.web) return;
+    if (e.data.error === "post") return toast("Ese formulario envía datos (POST) y no está soportado", 4000);
     go(e.data.href);
   });
   $("#webForm").onsubmit = (e) => { e.preventDefault(); go($("#webUrl").value); };
-  $("#webBack").onclick = () => { if (stack.length > 1) { stack.pop(); go(stack[stack.length - 1], false); } };
+  $("#webBack").onclick = () => { if (pos > 0) { pos--; go(hist[pos], "none"); } };
+  $("#webFwd").onclick = () => { if (pos < hist.length - 1) { pos++; go(hist[pos], "none"); } };
+  $("#webReload").onclick = () => { if (curUrl) go(curUrl, "none"); };
+  $("#webFull").onclick = () => $("#webFrame").classList.toggle("tall");
+  $("#webFav").onclick = () => {
+    if (!curUrl) return toast("Abre una página primero");
+    let a = favs();
+    if (a.some((f) => f.url === curUrl)) a = a.filter((f) => f.url !== curUrl);
+    else a.push({ url: curUrl, title: curTitle || new URL(curUrl).hostname });
+    lsSet("webfavs", a); updateUI();
+  };
+  updateUI();
   return { go };
 })();
 
