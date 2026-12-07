@@ -125,3 +125,14 @@ button.ghost{background:transparent;color:var(--fg);border:2px solid #0003;box-s
 
 #readerTop button.ttsOn{background:var(--accent);box-shadow:0 0 0 2px var(--onbar) inset}
 #tVoice{width:100%;padding:10px;border-radius:var(--r);border:2px solid #0002;background:var(--card);color:var(--fg);font:inherit}
+
+/* ===== Medianoche: GIF animado de fondo en la estantería =====
+   El GIF está en www/fondos/medianoche.gif (cámbialo por el tuyo con el mismo nombre).
+   --gif-oscuro controla qué tan oscuro se ve encima (0 = sin velo, 1 = negro). */
+body[data-tema="medianoche"]{--gif-oscuro:.3}
+body[data-tema="medianoche"] #libraryView{
+  background:
+    linear-gradient(rgba(11,6,26,var(--gif-oscuro)),rgba(11,6,26,var(--gif-oscuro))),
+    url("fondos/medianoche.gif") center / cover no-repeat fixed,
+    radial-gradient(circle at 15% 0%,var(--lib2),var(--lib1));
+}

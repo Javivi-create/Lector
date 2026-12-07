@@ -38,6 +38,7 @@ function applyUI() {
   r.setProperty("--cover", ui.cover + "px");
   r.setProperty("--r", ui.radius + "px");
   document.body.dataset.shelf = ui.shelf ? "on" : "off";
+  document.body.dataset.tema = ui.theme;
   document.body.style.fontFamily = FONTS[ui.font] || FONTS.serif;
   const m = document.querySelector('meta[name="theme-color"]');
   if (m) m.setAttribute("content", t.bar2);
