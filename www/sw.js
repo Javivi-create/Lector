@@ -1,4 +1,4 @@
-const CACHE = "lector-v1";
+const CACHE = "lector-v2";
 const FILES = ["./", "index.html", "style.css", "app.js", "manifest.json", "icon.svg", "vendor/jszip.min.js", "vendor/epub.min.js"];
 
 self.addEventListener("install", (e) => {
@@ -9,6 +9,11 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
-  if (url.origin !== location.origin) return; // API y descargas: siempre red
-  e.respondWith(caches.match(e.request).then((r) => r || fetch(e.request)));
+  if (e.request.method !== "GET" || url.origin !== location.origin) return; // API y descargas: siempre red
+  // red primero: así los cambios de estilo/código se ven al actualizar; sin red usa la copia guardada
+  e.respondWith(
+    fetch(e.request)
+      .then((r) => { const copy = r.clone(); caches.open(CACHE).then((c) => c.put(e.request, copy)); return r; })
+      .catch(() => caches.match(e.request))
+  );
 });
