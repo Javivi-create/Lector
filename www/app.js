@@ -1157,15 +1157,26 @@ $("#markBtn").onclick = () => {
 };
 
 /* ---------- lector de voz ---------- */
-const ttsOK = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
-const tts = { active: false, paused: false, queue: [], i: 0, token: 0, contents: null, hl: null };
+const ttsWeb = "speechSynthesis" in window && "SpeechSynthesisUtterance" in window;
+// En la app instalada se usa el plugin nativo (el WebView de Android no trae speechSynthesis)
+const ttsNative = () => { const c = window.Capacitor; return (c && c.isNativePlatform && c.isNativePlatform() && c.Plugins && c.Plugins.TextToSpeech) || null; };
+const ttsAvail = () => !!ttsNative() || ttsWeb;
+function ttsCancel() {
+  try { const n = ttsNative(); if (n) Promise.resolve(n.stop()).catch(() => {}); else if (ttsWeb) speechSynthesis.cancel(); } catch {}
+}
+function ttsNativeLang() {
+  const l = ttsLang();
+  if (l.includes("-")) return l;
+  return { es: "es-MX", en: "en-US", pt: "pt-BR", fr: "fr-FR", de: "de-DE", it: "it-IT" }[l.slice(0, 2).toLowerCase()] || l;
+}
+const tts = { fails: 0, useBase: false, active: false, paused: false, queue: [], i: 0, token: 0, contents: null, hl: null };
 
 function ttsLang() {
   try { const l = book.packaging.metadata.language; if (l) return String(l).trim(); } catch {}
   return "es";
 }
 function ttsVoices() {
-  if (!ttsOK) return [];
+  if (!ttsWeb || ttsNative()) return [];
   const base = ttsLang().toLowerCase().slice(0, 2);
   return speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(base));
 }
@@ -1231,12 +1242,24 @@ function ttsSpeak(token) {
   const s = tts.queue[tts.i];
   if (!s) return ttsNext(token);
   ttsFollow(s);
+  const next = () => { if (token !== tts.token) return; tts.i++; ttsSpeak(token); };
+  const n = ttsNative();
+  if (n) {
+    n.speak({ text: s.text, lang: tts.useBase ? ttsLang() : ttsNativeLang(), rate: settings.ttsRate || 1, pitch: 1, volume: 1 })
+      .then(() => { tts.fails = 0; next(); })
+      .catch(() => {
+        if (token !== tts.token) return;
+        if (!tts.useBase) { tts.useBase = true; return ttsSpeak(token); }   // reintenta con el idioma sin región
+        if (++tts.fails >= 3) { ttsStop(); toast("La voz de Android no respondió. Revisa Ajustes → Salida de texto a voz."); return; }
+        next();
+      });
+    return;
+  }
   const u = new SpeechSynthesisUtterance(s.text);
   u.lang = ttsLang();
   u.rate = settings.ttsRate || 1;
   const v = speechSynthesis.getVoices().find((x) => x.name === settings.ttsVoice);
   if (v) u.voice = v;
-  const next = () => { if (token !== tts.token) return; tts.i++; ttsSpeak(token); };
   u.onend = next;
   u.onerror = (e) => { if (e.error === "interrupted" || e.error === "canceled") return; next(); };
   speechSynthesis.speak(u);
@@ -1262,10 +1285,10 @@ function ttsUI() {
   if (b) b.classList.toggle("ttsOn", tts.active && !tts.paused);
 }
 function ttsStart() {
-  if (!ttsOK) return toast("Este dispositivo no tiene lector de voz");
+  if (!ttsAvail()) return toast("Este dispositivo no tiene lector de voz");
   const loc = rendition && rendition.currentLocation(), c = rendition && rendition.getContents()[0];
   if (!loc || !loc.start || !c) return;
-  tts.token++; speechSynthesis.cancel();
+  tts.token++; tts.fails = 0; tts.useBase = false; ttsCancel();
   tts.contents = c; tts.queue = ttsBuild(c, loc.start.cfi); tts.i = 0;
   if (!tts.queue.length) return toast("No encontré texto en esta página");
   tts.active = true; tts.paused = false; ttsUI();
@@ -1273,7 +1296,7 @@ function ttsStart() {
   setTimeout(() => ttsSpeak(t), 120);
 }
 function ttsPause() {
-  tts.token++; tts.paused = true; speechSynthesis.cancel(); ttsUI();
+  tts.token++; tts.paused = true; ttsCancel(); ttsUI();
 }
 function ttsResume() {
   tts.paused = false; tts.token++; ttsUI();
@@ -1282,7 +1305,7 @@ function ttsResume() {
 }
 function ttsStop() {
   tts.token++;
-  try { ttsOK && speechSynthesis.cancel(); } catch {}
+  ttsCancel();
   ttsClearHl();
   tts.active = false; tts.paused = false; tts.queue = []; tts.i = 0;
   ttsUI();
@@ -1312,7 +1335,7 @@ function ttsPanel() {
   if (sel) sel.onchange = () => { settings.ttsVoice = sel.value; lsSet("settings", settings); };
 }
 { const ttsB = $("#ttsBtn"); if (ttsB) ttsB.onclick = ttsPanel; } // si falta el botón, el resto de la app sigue cargando
-try { if (ttsOK) speechSynthesis.getVoices(); } catch {} // precarga la lista de voces
+try { if (ttsWeb) speechSynthesis.getVoices(); } catch {} // precarga la lista de voces
 
 /* ---------- inicio ---------- */
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
