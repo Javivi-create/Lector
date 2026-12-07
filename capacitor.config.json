@@ -3,7 +3,6 @@
   "appName": "Lector",
   "webDir": "www",
   "plugins": {
-    "CapacitorHttp": { "enabled": true },
-    "CapacitorCookies": { "enabled": true }
+    "CapacitorHttp": { "enabled": true }
   }
 }

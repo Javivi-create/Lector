@@ -13,126 +13,6 @@ const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d;
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
-
-/* ---------- apariencia y ajustes de la app ---------- */
-const UI_THEMES = {
-  clasico:   { name: "Biblioteca", bg: "#f3e9d2", fg: "#3b2f25", card: "#fffaf0", muted: "#7a6a58", accent: "#d9480f", bar1: "#6b4226", bar2: "#43270f", lib1: "#24160d", lib2: "#4a2f1c", plank1: "#c8914f", plank2: "#6a4220", onbar: "#ffd88a" },
-  medianoche:{ name: "Medianoche", bg: "#130d27", fg: "#efe9ff", card: "#221842", muted: "#a79bd1", accent: "#a855f7", bar1: "#3b1a7a", bar2: "#1a0b3b", lib1: "#0b061a", lib2: "#26134f", plank1: "#8b5cf6", plank2: "#3b0764", onbar: "#f0abfc" },
-  oceano:    { name: "Océano", bg: "#e4f6fb", fg: "#0b2a3a", card: "#ffffff", muted: "#4b7a8f", accent: "#0891b2", bar1: "#0ea5c6", bar2: "#0c4a6e", lib1: "#041d2e", lib2: "#0a4f73", plank1: "#7be8f9", plank2: "#0e7490", onbar: "#cffafe" },
-  atardecer: { name: "Atardecer", bg: "#fff0e3", fg: "#4a1d0a", card: "#fffaf5", muted: "#9a5b3c", accent: "#f43f5e", bar1: "#f97316", bar2: "#be123c", lib1: "#3b0a1f", lib2: "#8a2243", plank1: "#fdba74", plank2: "#9f1239", onbar: "#fff4cc" },
-  bosque:    { name: "Bosque", bg: "#e8f4df", fg: "#183020", card: "#f8fcf4", muted: "#5d7a5f", accent: "#16a34a", bar1: "#22863a", bar2: "#14532d", lib1: "#0a2012", lib2: "#1f5232", plank1: "#b5c99a", plank2: "#4d6a3c", onbar: "#d9f99d" },
-  oscuro:    { name: "Oscuro", bg: "#0f1115", fg: "#e6e8ee", card: "#1a1d24", muted: "#8b93a3", accent: "#3b82f6", bar1: "#1f2937", bar2: "#0b0f17", lib1: "#07090d", lib2: "#161b25", plank1: "#475569", plank2: "#1e293b", onbar: "#93c5fd" },
-};
-const UI_DEFAULT = { theme: "clasico", accent: "", cover: 105, radius: 12, shelf: true, font: "serif", lang: "es" };
-let ui = { ...UI_DEFAULT, ...lsGet("ui", {}) };
-const saveUI = () => lsSet("ui", ui);
-const FONTS = { serif: 'Georgia,"Times New Roman",serif', sans: "system-ui,-apple-system,Roboto,sans-serif", mono: "ui-monospace,Menlo,Consolas,monospace" };
-
-function applyUI() {
-  const t = UI_THEMES[ui.theme] || UI_THEMES.clasico;
-  const r = document.documentElement.style;
-  const accent = ui.accent || t.accent;
-  ["bg", "fg", "card", "muted", "bar1", "bar2", "lib1", "lib2", "plank1", "plank2", "onbar"].forEach((k) => r.setProperty("--" + k, t[k]));
-  r.setProperty("--accent", accent);
-  r.setProperty("--bar", t.bar2);
-  r.setProperty("--cover", ui.cover + "px");
-  r.setProperty("--r", ui.radius + "px");
-  document.body.dataset.shelf = ui.shelf ? "on" : "off";
-  document.body.style.fontFamily = FONTS[ui.font] || FONTS.serif;
-  const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.setAttribute("content", t.bar2);
-}
-
-function openSettings() {
-  const box = $("#settings"), keep = box.scrollTop;
-  const chips = (id, items, cur) => `<div class="chips" id="${id}">${items.map(([k, label, c]) => `<button data-k="${k}" class="${String(cur) === String(k) ? "on" : ""}" ${c ? `style="--c:${c}"` : ""}>${label}</button>`).join("")}</div>`;
-  const S = typeof settings !== "undefined" ? settings : { size: 100, theme: "claro", font: "serif" };
-  $("#sBody").innerHTML = `
-    <h3>🎨 Apariencia</h3>
-    <p>Tema</p>${chips("cTheme", Object.entries(UI_THEMES).map(([k, v]) => [k, v.name, v.accent]), ui.theme)}
-    <p>Color de acento <input type="color" id="cAccent" value="${ui.accent || UI_THEMES[ui.theme].accent}"> <button id="cAccentReset" class="ghost">Usar el del tema</button></p>
-    <p>Tamaño de portadas: <b id="vCover">${ui.cover}</b> px</p><input type="range" id="cCover" min="80" max="170" value="${ui.cover}">
-    <p>Esquinas redondeadas: <b id="vRad">${ui.radius}</b> px</p><input type="range" id="cRad" min="0" max="26" value="${ui.radius}">
-    <p>Letra de la app</p>${chips("cFont", [["serif", "Serif"], ["sans", "Sans"], ["mono", "Mono"]], ui.font)}
-    <p>Estantería de madera</p>${chips("cShelf", [["1", "Sí"], ["0", "No"]], ui.shelf ? "1" : "0")}
-
-    <h3>📖 Lectura</h3>
-    <p>Tamaño de letra: <b id="vSize">${S.size}</b>%</p><input type="range" id="rSize" min="70" max="220" step="10" value="${S.size}">
-    <p>Fondo del libro</p>${chips("rTheme", [["claro", "Claro"], ["sepia", "Sepia"], ["oscuro", "Oscuro"]], S.theme)}
-    <p>Letra del libro</p>${chips("rFont", [["serif", "Serif"], ["sans", "Sans"]], S.font)}
-    <p>Modo</p>${chips("rFlow", [["page", "Páginas"], ["scroll", "Desplazar"]], S.flow === "scroll" ? "scroll" : "page")}
-    <p>Animación al pasar página</p>${chips("rAnim", [["1", "Sí"], ["0", "No"]], S.anim === false ? "0" : "1")}
-
-    <h3>🔎 Búsqueda</h3>
-    <p>Idioma por defecto (Gutenberg)</p>${chips("cLang", [["es", "Español"], ["en", "English"], ["fr", "Français"], ["pt", "Português"], ["", "Todos"]], ui.lang)}
-
-    <h3>🧹 Otros</h3>
-    <button id="sReset" class="ghost">Restablecer ajustes de apariencia</button>`;
-  const $$ = (s) => $("#sBody").querySelector(s);
-  const onChips = (id, fn) => $$(id).querySelectorAll("button").forEach((b) => (b.onclick = () => { fn(b.dataset.k); openSettings(); }));
-  const readerSave = () => { lsSet("settings", settings); try { applySettings(); } catch {} };
-  onChips("#cTheme", (k) => { ui.theme = k; ui.accent = ""; saveUI(); applyUI(); });
-  $$("#cAccent").oninput = (e) => { ui.accent = e.target.value; saveUI(); applyUI(); };
-  $$("#cAccentReset").onclick = () => { ui.accent = ""; saveUI(); applyUI(); openSettings(); };
-  $$("#cCover").oninput = (e) => { ui.cover = +e.target.value; $$("#vCover").textContent = ui.cover; saveUI(); applyUI(); };
-  $$("#cRad").oninput = (e) => { ui.radius = +e.target.value; $$("#vRad").textContent = ui.radius; saveUI(); applyUI(); };
-  onChips("#cFont", (k) => { ui.font = k; saveUI(); applyUI(); });
-  onChips("#cShelf", (k) => { ui.shelf = k === "1"; saveUI(); applyUI(); });
-  $$("#rSize").oninput = (e) => { settings.size = +e.target.value; $$("#vSize").textContent = settings.size; readerSave(); };
-  onChips("#rTheme", (k) => { settings.theme = k; readerSave(); });
-  onChips("#rFont", (k) => { settings.font = k; readerSave(); });
-  onChips("#rFlow", (k) => { settings.flow = k; lsSet("settings", settings); });
-  onChips("#rAnim", (k) => { settings.anim = k === "1"; lsSet("settings", settings); });
-  onChips("#cLang", (k) => { ui.lang = k; saveUI(); $("#lang").value = k; });
-  $$("#sReset").onclick = () => { ui = { ...UI_DEFAULT }; saveUI(); applyUI(); openSettings(); toast("Apariencia restablecida"); };
-  box.hidden = false; box.scrollTop = keep;
-}
-$("#gearBtn").onclick = openSettings;
-$("#sClose").onclick = () => { $("#settings").hidden = true; renderLibrary(); };
-
-
-/* ---------- descargas binarias (EPUB, portadas) ---------- */
-const MOBILE_UA = "Mozilla/5.0 (Linux; Android 13; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36";
-async function fetchBin(url, headers = {}) {
-  const cap = window.Capacitor;
-  if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.CapacitorHttp) {
-    // En la app: petición nativa, que devuelve el archivo en base64 sin corromperlo
-    const r = await cap.Plugins.CapacitorHttp.request({ url, method: "GET", responseType: "blob", headers: { "User-Agent": MOBILE_UA, Accept: "*/*", ...headers }, connectTimeout: 30000, readTimeout: 120000 });
-    if (r.status === 429) throw new Error("el sitio pidió esperar (HTTP 429)");
-    if (r.status >= 400) throw new Error("HTTP " + r.status);
-    const bin = atob(r.data);
-    const u8 = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
-    return u8.buffer;
-  }
-  const r = await fetch(url);
-  if (!r.ok) throw new Error("HTTP " + r.status);
-  return r.arrayBuffer();
-}
-const fetchBlob = async (u) => new Blob([await fetchBin(u)], { type: "image/jpeg" });
-// Gutenberg: probamos primero las rutas de archivos fijos (más estables) y reintentamos si el servidor falla
-function epubCandidates(u) {
-  const m = u.match(/gutenberg\.org\/ebooks\/(\d+)\.epub/i);
-  if (!m) return [u];
-  const id = m[1], base = `https://www.gutenberg.org/cache/epub/${id}/pg${id}`;
-  return [base + "-images.epub", base + ".epub", u];
-}
-async function epubBlob(u) {
-  let lastErr;
-  for (const url of epubCandidates(u)) {
-    for (let t = 0; t < 2; t++) {
-      try { return new Blob([await fetchBin(url)], { type: "application/epub+zip" }); }
-      catch (e) {
-        lastErr = e;
-        const retryable = /HTTP (5\d\d|429)/.test(String(e.message));
-        if (!retryable) break;
-        await new Promise((r) => setTimeout(r, 1500));
-      }
-    }
-  }
-  throw lastErr;
-}
-
 /* ---------- IndexedDB (libros guardados sin conexión) ---------- */
 const DB = (() => {
   let db;
@@ -160,7 +40,7 @@ const DB = (() => {
 })();
 
 /* ---------- navegación ---------- */
-const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones", webView: "Navegador", ao3View: "Archive of Our Own" };
+const titles = { libraryView: "Biblioteca", searchView: "Buscar libros", sourcesView: "Fuentes", extView: "Extensiones" };
 document.querySelectorAll("#tabs button").forEach((b) =>
   b.addEventListener("click", () => {
     document.querySelectorAll("#tabs button").forEach((x) => x.classList.toggle("active", x === b));
@@ -181,7 +61,7 @@ async function renderLibrary() {
     const el = document.createElement("div");
     el.className = "book";
     let coverHtml = esc(b.title);
-    el.innerHTML = `<div class="cover">${coverHtml}</div><div class="plank"></div>
+    el.innerHTML = `<div class="cover">${coverHtml}</div>
       <div class="meta"><b>${esc(b.title)}</b>${esc(b.author || "")}</div>
       <div class="bar"><i style="width:${Math.round(prog * 100)}%"></i></div>
       <button class="del" title="Eliminar">🗑</button>`;
@@ -190,10 +70,6 @@ async function renderLibrary() {
       img.src = b.cover instanceof Blob ? URL.createObjectURL(b.cover) : b.cover;
       img.onload = () => { const c = el.querySelector(".cover"); c.innerHTML = ""; c.appendChild(img); };
     }
-    const hue = Math.abs([...b.title].reduce((a, c) => (a * 31 + c.charCodeAt(0)) | 0, 7)) % 360;
-    const cv = el.querySelector(".cover");
-    cv.style.background = `linear-gradient(145deg,hsl(${hue} 72% 56%),hsl(${(hue + 45) % 360} 72% 34%))`;
-    cv.style.color = "#fff"; cv.style.textShadow = "0 1px 4px #0009";
     el.querySelector(".cover").onclick = el.querySelector(".meta").onclick = () => openReader(b.id);
     el.querySelector(".del").onclick = async (e) => {
       e.stopPropagation();
@@ -255,17 +131,11 @@ async function refreshSearchButtons() {
   });
 }
 
-const withTimeout = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(new Error("el servidor tardó demasiado")), ms))]);
-let searching = false;
 async function search(url, append) {
-  if (searching) return;
-  searching = true;
-  url = url.replace(/^http:\/\//i, "https://");
   $("#searchMsg").textContent = "Buscando…";
-  $("#moreBtn").disabled = true;
   try {
-    const r = await withTimeout(fetch(url), 25000);
-    if (!r.ok) throw new Error("HTTP " + r.status);
+    const r = await fetch(url);
+    if (!r.ok) throw new Error(r.status);
     const data = await r.json();
     nextUrl = data.next;
     if (!append) $("#results").innerHTML = "";
@@ -277,7 +147,7 @@ async function search(url, append) {
       const cover = b.formats["image/jpeg"];
       const el = document.createElement("div");
       el.className = "item";
-      el.innerHTML = `${cover ? `<img src="${esc(cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
+      el.innerHTML = `${cover ? `<img src="${esc(cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
         <div class="info"><b>${esc(b.title)}</b><span>${esc(author)}</span></div>
         <button data-id="${b.id}">⬇ Descargar</button>`;
       el.querySelector("button").onclick = (ev) => download(ev.target, b, epub, author, cover);
@@ -287,26 +157,25 @@ async function search(url, append) {
     refreshSearchButtons();
   } catch (e) {
     console.error(e);
-    $("#searchMsg").textContent = "No se pudo buscar: " + (e.message || e) + ". Toca " + (append ? "Ver más" : "Buscar") + " para reintentar.";
-  } finally {
-    searching = false;
-    $("#moreBtn").disabled = false;
+    $("#searchMsg").textContent = "No se pudo buscar. Revisa tu conexión.";
   }
 }
 
 async function download(btn, b, epubUrl, author, coverUrl) {
   btn.disabled = true; btn.textContent = "Descargando…";
   try {
-    const blob = await epubBlob(epubUrl);
+    const r = await fetch(epubUrl);
+    if (!r.ok) throw new Error(r.status);
+    const blob = new Blob([await r.arrayBuffer()], { type: "application/epub+zip" });
     let cover = null;
-    try { if (coverUrl) cover = await fetchBlob(coverUrl); } catch {}
+    try { if (coverUrl) cover = await (await fetch(coverUrl)).blob(); } catch {}
     await DB.put({ id: "gb-" + b.id, title: b.title, author, cover, data: blob, added: Date.now() });
     toast("Guardado en tu biblioteca");
     renderLibrary(); refreshSearchButtons();
   } catch (e) {
     console.error(e);
     btn.disabled = false; btn.textContent = "⬇ Descargar";
-    toast("Falló la descarga: " + (e.message || e), 5000);
+    toast("Falló la descarga. Si estás en el navegador, prueba con la app instalada (APK).", 4500);
   }
 }
 
@@ -327,28 +196,29 @@ $("#moreBtn").onclick = () => {
 $("#srcSel").onchange = () => { $("#results").innerHTML = ""; $("#moreBtn").hidden = true; $("#searchMsg").textContent = ""; $("#lang").style.display = $("#srcSel").value === "gutenberg" ? "" : "none"; };
 
 async function extSearch(append) {
-  const ext = allSources().find((x) => x.id === $("#srcSel").value);
+  const ext = getExts().find((x) => x.id === $("#srcSel").value);
   if (!ext) return;
   $("#searchMsg").textContent = "Buscando…";
   if (!append) $("#results").innerHTML = "";
   try {
-    const r = ext.builtin ? await ext.search(extQuery, extPage) : await Ext.call(ext, "search", [extQuery, extPage]);
+    const r = await Ext.call(ext, "search", [extQuery, extPage]);
     $("#searchMsg").textContent = r.results?.length || append ? "" : "Sin resultados.";
     for (const b of r.results || []) {
       const key = "ext-" + ext.id + "-" + b.id;
       const el = document.createElement("div");
       el.className = "item";
-      el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
+      el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
         <div class="info"><b>${esc(b.title)}</b><span>${esc(b.author || "")}</span></div>
         <button data-key="${esc(key)}">⬇ Descargar</button>`;
       el.querySelector("button").onclick = async (ev) => {
         const btn = ev.target; btn.disabled = true; btn.textContent = "Descargando…";
         try {
-          const epubUrl = b.resolve ? await b.resolve() : b.epubUrl;
-          if (!ext.builtin && !Ext.allowed(epubUrl, ext.domains)) throw new Error("dominio no permitido");
-          const data = await epubBlob(epubUrl);
+          if (!Ext.allowed(b.epubUrl, ext.domains)) throw new Error("dominio no permitido");
+          const rr = await fetch(b.epubUrl);
+          if (!rr.ok) throw new Error(rr.status);
+          const data = new Blob([await rr.arrayBuffer()], { type: "application/epub+zip" });
           let cover = null;
-          try { if (b.cover && (ext.builtin || Ext.allowed(b.cover, ext.domains))) cover = await fetchBlob(b.cover); } catch {}
+          try { if (b.cover && Ext.allowed(b.cover, ext.domains)) cover = await (await fetch(b.cover)).blob(); } catch {}
           await DB.put({ id: key, title: b.title, author: b.author || "", cover, data, added: Date.now() });
           toast("Guardado en tu biblioteca"); renderLibrary(); refreshSearchButtons();
         } catch (er) {
@@ -370,6 +240,7 @@ async function extSearch(append) {
 
 /* ---------- fuentes personalizadas (OPDS o link directo a EPUB) ---------- */
 const PRESETS = [
+  { name: "Standard Ebooks", url: "https://standardebooks.org/feeds/opds" },
   { name: "Project Gutenberg", url: "https://www.gutenberg.org/ebooks.opds/" },
 ];
 let srcStack = [], srcNext = null, srcCurrent = null;
@@ -441,23 +312,25 @@ async function addSrcItem(b) {
   const el = document.createElement("div");
   el.className = "item";
   const has = (await DB.all()).some((x) => x.id === b.id);
-  el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="" onerror="this.outerHTML='<div class=ph></div>'">` : `<div class="ph"></div>`}
+  el.innerHTML = `${b.cover ? `<img src="${esc(b.cover)}" loading="lazy" alt="">` : `<div class="ph"></div>`}
     <div class="info"><b>${esc(b.title)}</b><span>${esc(b.author)}</span></div>
     <button class="${has ? "done" : ""}" ${has ? "disabled" : ""}>${has ? "✓ Guardado" : "⬇ Descargar"}</button>`;
   const btn = el.querySelector("button");
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = "Descargando…";
     try {
-      const data = await epubBlob(b.epub);
+      const r = await fetch(b.epub);
+      if (!r.ok) throw new Error(r.status);
+      const data = new Blob([await r.arrayBuffer()], { type: "application/epub+zip" });
       let cover = null;
-      try { if (b.cover) cover = await fetchBlob(b.cover); } catch {}
+      try { if (b.cover) cover = await (await fetch(b.cover)).blob(); } catch {}
       await DB.put({ id: b.id, title: b.title, author: b.author, cover, data, added: Date.now() });
       btn.textContent = "✓ Guardado"; btn.className = "done";
       toast("Guardado en tu biblioteca"); renderLibrary();
     } catch (e) {
       console.error(e);
       btn.disabled = false; btn.textContent = "⬇ Descargar";
-      toast("Falló la descarga: " + (e.message || e), 5000);
+      toast("Falló la descarga. Si estás en el navegador, prueba con la app instalada (APK).", 4500);
     }
   };
   $("#srcResults").appendChild(el);
@@ -478,60 +351,6 @@ renderSources();
 
 /* ---------- extensiones (código de terceros en sandbox) ---------- */
 const getExts = () => lsGet("exts", []);
-
-/* ---------- fuentes integradas (legales) ---------- */
-const BUILTIN = [
-  {
-    id: "wikisource-es", name: "Wikisource (español)", builtin: true,
-    async search(q, page) {
-      if (!q) return { results: [], hasNext: false };
-      const off = (page - 1) * 20;
-      const r = await (await fetch(`https://es.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&sroffset=${off}&srsearch=${encodeURIComponent(q)}&format=json&origin=*`)).json();
-      const items = (r.query?.search || []).filter((s) => !s.title.includes("/"));
-      return {
-        results: items.map((s) => ({ id: s.title, title: s.title, author: "Wikisource", epubUrl: `https://ws-export.wmcloud.org/?format=epub&lang=es&page=${encodeURIComponent(s.title)}` })),
-        hasNext: !!r.continue,
-      };
-    },
-  },
-  {
-    id: "wikisource-en", name: "Wikisource (English)", builtin: true,
-    async search(q, page) {
-      if (!q) return { results: [], hasNext: false };
-      const off = (page - 1) * 20;
-      const r = await (await fetch(`https://en.wikisource.org/w/api.php?action=query&list=search&srnamespace=0&srlimit=20&sroffset=${off}&srsearch=${encodeURIComponent(q)}&format=json&origin=*`)).json();
-      const items = (r.query?.search || []).filter((s) => !s.title.includes("/"));
-      return {
-        results: items.map((s) => ({ id: s.title, title: s.title, author: "Wikisource", epubUrl: `https://ws-export.wmcloud.org/?format=epub&lang=en&page=${encodeURIComponent(s.title)}` })),
-        hasNext: !!r.continue,
-      };
-    },
-  },
-  {
-    id: "openlibrary", name: "Open Library (libros libres)", builtin: true,
-    async search(q, page) {
-      if (!q) return { results: [], hasNext: false };
-      const url = `https://openlibrary.org/search.json?q=${encodeURIComponent(q + " ebook_access:public")}&page=${page}&limit=20&fields=key,title,author_name,ia,cover_i`;
-      const r = await (await fetch(url)).json();
-      const results = (r.docs || []).filter((d) => d.ia && d.ia.length).map((d) => {
-        const ia = d.ia[0];
-        return {
-          id: ia, title: d.title, author: (d.author_name || [])[0] || "",
-          cover: d.cover_i ? `https://covers.openlibrary.org/b/id/${d.cover_i}-M.jpg` : null,
-          async resolve() {
-            const m = await (await fetch(`https://archive.org/metadata/${encodeURIComponent(ia)}`)).json();
-            const f = (m.files || []).find((x) => /\.epub$/i.test(x.name));
-            if (!f) throw new Error("este libro no tiene EPUB");
-            return `https://archive.org/download/${encodeURIComponent(ia)}/${encodeURIComponent(f.name)}`;
-          },
-        };
-      });
-      return { results, hasNext: (r.numFound || 0) > page * 20 };
-    },
-  },
-];
-const allSources = () => [...BUILTIN, ...getExts()];
-
 const Ext = (() => {
   const BOOT = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'"><script>
 const pend = {}; let n = 0, __ext;
@@ -618,7 +437,7 @@ function renderExts() {
     list.appendChild(el);
   });
   const sel = $("#srcSel"), cur = sel.value;
-  sel.innerHTML = `<option value="gutenberg">Project Gutenberg (integrado)</option>` + BUILTIN.map((x) => `<option value="${x.id}">📖 ${esc(x.name)}</option>`).join("") + exts.map((x) => `<option value="${esc(x.id)}">🧩 ${esc(x.name)}</option>`).join("");
+  sel.innerHTML = `<option value="gutenberg">Project Gutenberg (integrado)</option>` + exts.map((x) => `<option value="${esc(x.id)}">🧩 ${esc(x.name)}</option>`).join("");
   sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "gutenberg";
   $("#extMsg").textContent = exts.length ? "" : "No hay extensiones instaladas.";
 }
@@ -651,321 +470,6 @@ $("#extForm").onsubmit = async (e) => {
 };
 renderExts();
 
-
-/* ---------- navegador de páginas (vista simplificada, sin scripts de la página) ---------- */
-async function saveEpubBuffer(buf, fallbackName, fixedId) {
-  const u8 = new Uint8Array(buf.slice(0, 2));
-  if (u8[0] !== 0x50 || u8[1] !== 0x4b) throw new Error("ese archivo no es un EPUB");
-  const book = ePub(buf.slice(0));
-  const meta = await book.loaded.metadata;
-  let cover = null;
-  try { const url = await book.coverUrl(); if (url) cover = await (await fetch(url)).blob(); } catch {}
-  await DB.put({
-    id: fixedId || ("web-" + Date.now()), title: meta.title || fallbackName || "Libro", author: meta.creator || "",
-    cover, data: new Blob([buf], { type: "application/epub+zip" }), added: Date.now(),
-  });
-  book.destroy();
-  renderLibrary();
-}
-
-const Web = (() => {
-  const EPUB_RE = /\.epub3?(\.images|\.noimages)?(\?|#|$)/i;
-  let hist = [], pos = -1, curTitle = "", curUrl = "";
-  const favs = () => lsGet("webfavs", []);
-  const msg = (t) => ($("#webMsg").textContent = t);
-  const nameFrom = (u) => { try { return decodeURIComponent(new URL(u).pathname.split("/").pop().replace(/\.epub.*$/i, "")) || "Libro"; } catch { return "Libro"; } };
-  const prog = (p) => { $("#webProg i").style.width = p + "%"; };
-
-  // link, dominio suelto o texto para buscar en la web
-  function norm(raw) {
-    raw = (raw || "").trim();
-    if (!raw) return "";
-    if (/^[a-z][a-z0-9+.-]*:\/\//i.test(raw)) return raw.replace(/^http:\/\//i, "https://");
-    if (/^[^\s\/]+\.[a-z]{2,}([\/?#].*)?$/i.test(raw)) return "https://" + raw;
-    return "https://html.duckduckgo.com/html/?q=" + encodeURIComponent(raw);
-  }
-
-  async function downloadBook(url, btn) {
-    try {
-      if (btn) { btn.disabled = true; btn.textContent = "Descargando…"; }
-      toast("Descargando…");
-      await saveEpubBuffer(await fetchBin(url), nameFrom(url));
-      if (btn) { btn.textContent = "✓ Guardado"; btn.className = "done"; }
-      toast("✓ Guardado en tu biblioteca");
-    } catch (e) {
-      console.error(e);
-      if (btn) { btn.disabled = false; btn.textContent = "⬇ Descargar"; }
-      toast("No se pudo guardar: " + (e.message || e), 4500);
-    }
-  }
-
-  function sanitize(html, base) {
-    const doc = new DOMParser().parseFromString(html, "text/html");
-    const books = [], hints = [];
-    doc.querySelectorAll("a[href]").forEach((a) => {
-      try {
-        const href = new URL(a.getAttribute("href"), base).href;
-        const label = (a.textContent || "").trim().replace(/\s+/g, " ").slice(0, 80);
-        if (EPUB_RE.test(href) || /epub/i.test(a.getAttribute("type") || "")) books.push({ href, label });
-        else if (/epub/i.test(label) || /epub/i.test(href)) hints.push({ href, label });
-      } catch {}
-    });
-    const title = (doc.querySelector("title")?.textContent || "").trim();
-    doc.querySelectorAll("script,iframe,frame,object,embed,base,meta[http-equiv]").forEach((n) => n.remove());
-    doc.querySelectorAll("*").forEach((n) => {
-      [...n.attributes].forEach((at) => {
-        if (/^on/i.test(at.name)) n.removeAttribute(at.name);
-        else if (/^(href|src|action)$/i.test(at.name) && /^\s*javascript:/i.test(at.value)) n.removeAttribute(at.name);
-      });
-    });
-    const nonce = Math.random().toString(36).slice(2);
-    const head = doc.head || doc.documentElement.insertBefore(doc.createElement("head"), doc.body);
-    const csp = doc.createElement("meta");
-    csp.setAttribute("http-equiv", "Content-Security-Policy");
-    csp.setAttribute("content", `default-src 'none'; img-src * data: blob:; style-src * 'unsafe-inline'; font-src * data:; form-action 'none'; script-src 'nonce-${nonce}'`);
-    head.insertBefore(csp, head.firstChild);
-    const b = doc.createElement("base"); b.setAttribute("href", base); head.insertBefore(b, head.firstChild);
-    const s = doc.createElement("script");
-    s.setAttribute("nonce", nonce);
-    s.textContent =
-      "document.addEventListener('click',function(e){var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;e.preventDefault();parent.postMessage({web:1,href:a.href},'*');},true);" +
-      // formularios de búsqueda (método GET) funcionan; POST no
-      "document.addEventListener('submit',function(e){e.preventDefault();var f=e.target;if((f.method||'get').toLowerCase()!=='get'){parent.postMessage({web:1,error:'post'},'*');return;}" +
-      "var u=new URL(f.getAttribute('action')||document.baseURI,document.baseURI);var p=new URLSearchParams();new FormData(f).forEach(function(v,k){if(typeof v==='string')p.append(k,v);});u.search=p.toString();parent.postMessage({web:1,href:u.href},'*');},true);";
-    (doc.body || doc.documentElement).appendChild(s);
-    return { html: "<!DOCTYPE html>" + doc.documentElement.outerHTML, books, hints, title };
-  }
-
-  function renderBooks(list, hintsMode) {
-    const box = $("#webBooks");
-    const seen = new Set();
-    list.filter((b) => !seen.has(b.href) && seen.add(b.href)).slice(0, 30).forEach((b) => {
-      const el = document.createElement("div");
-      el.className = "item";
-      let host = ""; try { host = new URL(b.href).hostname; } catch {}
-      el.innerHTML = `<div class="info"><b>${esc(b.label || nameFrom(b.href))}</b><span>${hintsMode ? "Posible descarga · " : ""}${esc(host)}</span></div><button>⬇ Descargar</button>`;
-      el.querySelector("button").onclick = (ev) => downloadBook(b.href, ev.target);
-      box.appendChild(el);
-    });
-  }
-
-  function updateUI() {
-    $("#webBack").disabled = pos <= 0;
-    $("#webFwd").disabled = pos >= hist.length - 1;
-    const isFav = favs().some((f) => f.url === curUrl);
-    $("#webFav").textContent = isFav ? "★" : "☆";
-    const box = $("#webFavs");
-    box.innerHTML = "";
-    favs().forEach((f, i) => {
-      const b = document.createElement("button");
-      b.textContent = f.title.slice(0, 22) || new URL(f.url).hostname;
-      b.onclick = () => go(f.url);
-      b.oncontextmenu = (e) => { e.preventDefault(); const a = favs(); a.splice(i, 1); lsSet("webfavs", a); updateUI(); };
-      let timer; b.ontouchstart = () => { timer = setTimeout(() => { if (confirm("¿Quitar este favorito?")) { const a = favs(); a.splice(i, 1); lsSet("webfavs", a); updateUI(); } }, 700); };
-      b.ontouchend = () => clearTimeout(timer);
-      box.appendChild(b);
-    });
-  }
-
-  async function go(raw, mode = "push") {
-    const url = norm(raw);
-    if (!url) return;
-    $("#webUrl").value = url;
-    $("#webBooks").innerHTML = "";
-    msg("Cargando…"); prog(25);
-    try {
-      if (!/^https?:\/\//i.test(url)) throw new Error("solo links http o https");
-      if (EPUB_RE.test(url)) { msg(""); prog(0); return downloadBook(url); }
-      const r = await withTimeout(fetch(url, { credentials: "include" }), 30000);
-      prog(60);
-      if (!r.ok) throw new Error("la página respondió HTTP " + r.status);
-      const ct = (r.headers.get("content-type") || "").toLowerCase();
-      const finalUrl = r.url || url;
-      if (/epub|zip|octet-stream/.test(ct)) { msg(""); prog(0); return downloadBook(finalUrl); }
-      if (/pdf/.test(ct)) throw new Error("es un PDF; la app solo guarda EPUB");
-      const text = await r.text();
-      if (/^\s*(<\?xml[^>]*>\s*)?<feed[\s>]/i.test(text) || /<feed[^>]+opds/i.test(text.slice(0, 2000))) {
-        document.querySelector('#tabs [data-view="sourcesView"]').click();
-        $("#srcUrl").value = finalUrl; openSource(finalUrl, true);
-        toast("Es un catálogo: lo abrí en la pestaña OPDS");
-        prog(0); return;
-      }
-      if (/Just a moment|cf-challenge|cf_chl|Checking your browser/i.test(text.slice(0, 4000))) throw new Error("la página pide una verificación anti-bot que este navegador simple no puede pasar");
-      const { html, books, hints, title } = sanitize(text, finalUrl);
-      curUrl = finalUrl; curTitle = title;
-      if (mode === "push") { hist = hist.slice(0, pos + 1); hist.push(finalUrl); pos = hist.length - 1; }
-      const fr = $("#webFrame");
-      fr.hidden = false; fr.srcdoc = html;
-      prog(100); setTimeout(() => prog(0), 400);
-      renderBooks(books, false);
-      if (!books.length) renderBooks(hints, true);
-      msg(books.length || hints.length ? "" : "No encontré enlaces a EPUB en esta página. Entra a la ficha de un libro o prueba con otra página.");
-      updateUI();
-    } catch (e) {
-      console.error(e); prog(0);
-      msg("No pude abrir esa página: " + (e.message || e) + ". (En el navegador puede fallar por CORS; en la app instalada funciona mejor.)");
-    }
-  }
-
-  window.addEventListener("message", (e) => {
-    if (e.source !== $("#webFrame").contentWindow || !e.data || !e.data.web) return;
-    if (e.data.error === "post") return toast("Ese formulario envía datos (POST) y no está soportado", 4000);
-    go(e.data.href);
-  });
-  $("#webForm").onsubmit = (e) => { e.preventDefault(); go($("#webUrl").value); };
-  $("#webBack").onclick = () => { if (pos > 0) { pos--; go(hist[pos], "none"); } };
-  $("#webFwd").onclick = () => { if (pos < hist.length - 1) { pos++; go(hist[pos], "none"); } };
-  $("#webReload").onclick = () => { if (curUrl) go(curUrl, "none"); };
-  $("#webFull").onclick = () => $("#webFrame").classList.toggle("tall");
-  $("#webFav").onclick = () => {
-    if (!curUrl) return toast("Abre una página primero");
-    let a = favs();
-    if (a.some((f) => f.url === curUrl)) a = a.filter((f) => f.url !== curUrl);
-    else a.push({ url: curUrl, title: curTitle || new URL(curUrl).hostname });
-    lsSet("webfavs", a); updateUI();
-  };
-  updateUI();
-  return { go };
-})();
-
-
-/* ---------- Archive of Our Own (AO3) ---------- */
-const AO3 = "https://archiveofourown.org";
-let ao3Last = 0, ao3NextUrl = null;
-const ao3User = () => lsGet("ao3user", "");
-const ao3Msg = (t) => ($("#ao3Msg").textContent = t);
-
-async function ao3Wait() {
-  // AO3 limita las peticiones rápidas: espaciamos cada una
-  const wait = ao3Last + 1500 - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  ao3Last = Date.now();
-}
-async function ao3fetch(url, opts = {}) {
-  await ao3Wait();
-  const r = await fetch(url, { credentials: "include", ...opts });
-  if (r.status === 429) { const ra = r.headers.get("retry-after"); throw new Error("AO3 respondió 429 (demasiadas peticiones)" + (ra ? ": espera " + ra + " s" : ": espera unos minutos")); }
-  if (!r.ok) throw new Error("AO3 respondió HTTP " + r.status);
-  return r;
-}
-const parseHtml = (t) => new DOMParser().parseFromString(t, "text/html");
-
-function ao3UI() {
-  const u = ao3User();
-  $("#ao3Login").hidden = !!u;
-  $("#ao3Account").hidden = !u;
-  $("#ao3Lists").hidden = !u;
-  $("#ao3Name").textContent = u ? "💜 " + u : "";
-}
-
-$("#ao3Form").onsubmit = async (e) => {
-  e.preventDefault();
-  const user = $("#ao3User").value.trim(), pass = $("#ao3Pass").value;
-  if (!user || !pass) return;
-  ao3Msg("Entrando…");
-  try {
-    const doc = parseHtml(await (await ao3fetch(AO3 + "/users/login")).text());
-    const token = doc.querySelector('input[name="authenticity_token"]')?.value;
-    if (!token) throw new Error("no encontré el formulario de acceso (¿Cloudflare o captcha?)");
-    const body = new URLSearchParams({ authenticity_token: token, "user[login]": user, "user[password]": pass, "user[remember_me]": "1", commit: "Log in" });
-    const t = await (await ao3fetch(AO3 + "/users/login", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: body.toString() })).text();
-    $("#ao3Pass").value = "";
-    const m = t.match(/href="\/users\/([^\/"]+)"[^>]*>\s*Hi,/i) || t.match(/\/users\/([^\/"]+)\/(?:readings|bookmarks)/);
-    if (!/\/users\/logout/.test(t)) throw new Error("usuario o contraseña incorrectos");
-    lsSet("ao3user", decodeURIComponent((m && m[1]) || user));
-    ao3Msg(""); ao3UI(); toast("Sesión iniciada en AO3");
-  } catch (er) {
-    console.error(er); $("#ao3Pass").value = "";
-    ao3Msg("No pude entrar: " + er.message + ". (Solo funciona en la app instalada, no en el navegador.)");
-  }
-};
-
-$("#ao3Out").onclick = async () => {
-  try { await window.Capacitor?.Plugins?.CapacitorCookies?.clearAllCookies(); } catch {}
-  localStorage.removeItem("ao3user"); ao3UI(); $("#ao3Results").innerHTML = ""; ao3Msg("Sesión cerrada.");
-};
-
-function parseWorks(doc) {
-  const works = [];
-  doc.querySelectorAll("li.work.blurb, li.bookmark.blurb").forEach((li) => {
-    const a = li.querySelector('h4.heading a[href^="/works/"]');
-    if (!a) return;
-    const id = a.getAttribute("href").match(/\/works\/(\d+)/)?.[1];
-    if (!id) return;
-    works.push({
-      id, title: a.textContent.trim(),
-      author: [...li.querySelectorAll('a[rel="author"]')].map((x) => x.textContent.trim()).join(", ") || "Anónimo",
-      fandom: li.querySelector("h5.fandoms a")?.textContent.trim() || "",
-      summary: (li.querySelector("blockquote.summary")?.textContent || "").trim().slice(0, 140),
-      words: li.querySelector("dd.words")?.textContent.trim() || "",
-    });
-  });
-  const nx = doc.querySelector("ol.pagination li.next a");
-  return { works, next: nx ? new URL(nx.getAttribute("href"), AO3).href : null };
-}
-
-async function ao3Load(url, append) {
-  ao3Msg("Cargando…");
-  if (!append) $("#ao3Results").innerHTML = "";
-  try {
-    const t = await (await ao3fetch(url)).text();
-    if (/Just a moment|cf-challenge|cf_chl|Checking your browser/i.test(t)) throw new Error("AO3 pide una verificación anti-bot (Cloudflare) que la app no puede pasar");
-    if (/Retry later|too many requests|Please wait/i.test(t.slice(0, 3000)) && !/class="work blurb/.test(t)) throw new Error("AO3 está saturado o te pidió esperar; prueba en unos minutos");
-    const doc = parseHtml(t);
-    if (doc.querySelector('form[action="/users/login"]') && /\/users\/[^\/]+\/(bookmarks|readings)/.test(url)) throw new Error("tu sesión caducó, entra de nuevo");
-    const { works, next } = parseWorks(doc);
-    ao3NextUrl = next; $("#ao3More").hidden = !next;
-    ao3Msg(works.length || append ? "" : "AO3 respondió pero no encontré obras en la página (¿sin resultados, o cambió su diseño?).");
-    const have = new Set((await DB.all()).map((b) => b.id));
-    works.forEach((w) => {
-      const el = document.createElement("div");
-      el.className = "item";
-      const saved = have.has("ao3-" + w.id);
-      el.innerHTML = `<div class="info"><b>${esc(w.title)}</b><span>${esc(w.author)}${w.fandom ? " · " + esc(w.fandom) : ""}${w.words ? " · " + esc(w.words) + " palabras" : ""}</span>${w.summary ? `<span style="display:block;margin-top:4px">${esc(w.summary)}…</span>` : ""}</div>
-        <button class="${saved ? "done" : ""}" ${saved ? "disabled" : ""}>${saved ? "✓ Guardado" : "⬇ Descargar"}</button>`;
-      el.querySelector("button").onclick = (ev) => ao3Download(w, ev.target);
-      $("#ao3Results").appendChild(el);
-    });
-  } catch (er) {
-    console.error(er);
-    ao3Msg("Falló: " + er.message + ". (Solo funciona en la app instalada.)");
-  }
-}
-
-async function ao3Download(w, btn) {
-  btn.disabled = true; btn.textContent = "Descargando…";
-  try {
-    const page = parseHtml(await (await ao3fetch(`${AO3}/works/${w.id}?view_adult=true&view_full_work=true`)).text());
-    const a = page.querySelector('li.download a[href*=".epub"]');
-    if (!a) throw new Error("el autor desactivó la descarga, o la obra pide cuenta (entra arriba)");
-    await ao3Wait();
-    const buf = await fetchBin(new URL(a.getAttribute("href"), AO3).href);
-    await saveEpubBuffer(buf, w.title, "ao3-" + w.id);
-    btn.textContent = "✓ Guardado"; btn.className = "done";
-    toast("Guardado en tu biblioteca");
-  } catch (er) {
-    console.error(er);
-    btn.disabled = false; btn.textContent = "⬇ Descargar";
-    toast("No se pudo: " + er.message, 5000);
-  }
-}
-
-$("#ao3Search").onsubmit = (e) => {
-  e.preventDefault();
-  const q = $("#ao3Q").value.trim(), lang = $("#ao3Lang").value;
-  if (!q) return ao3Msg("Escribe algo para buscar.");
-  const p = new URLSearchParams({ "work_search[query]": q, commit: "Search" });
-  if (lang) p.set("work_search[language_id]", lang);
-  ao3Load(`${AO3}/works/search?${p}`, false);
-};
-$("#ao3More").onclick = () => ao3NextUrl && ao3Load(ao3NextUrl, true);
-document.querySelectorAll("#ao3Lists button").forEach((b) => (b.onclick = () => {
-  const u = encodeURIComponent(ao3User());
-  const url = { bookmarks: `${AO3}/users/${u}/bookmarks`, later: `${AO3}/users/${u}/readings?show=to-read`, history: `${AO3}/users/${u}/readings` }[b.dataset.l];
-  ao3Load(url, false);
-}));
-ao3UI();
-
 /* ---------- lector ---------- */
 let book, rendition, currentId, locationsReady = false;
 const settings = lsGet("settings", { size: 100, theme: "claro", font: "serif" });
@@ -985,38 +489,6 @@ function applySettings() {
   lsSet("settings", settings);
 }
 
-
-/* ---------- animación de pasar página ---------- */
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let turning = false;
-async function turn(dir) {
-  if (!rendition || turning) return;
-  const go = () => (dir > 0 ? rendition.next() : rendition.prev());
-  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (settings.anim === false || reduce) return go();
-  turning = true;
-  const v = $("#viewer");
-  try {
-    v.style.transformOrigin = dir > 0 ? "left center" : "right center";
-    v.style.transition = "transform .22s ease-in, filter .22s";
-    v.style.transform = `perspective(1400px) rotateY(${dir > 0 ? -80 : 80}deg)`;
-    v.style.filter = "brightness(.7)";
-    await sleep(220);
-    await go();
-    v.style.transition = "none";
-    v.style.transform = "none";
-    v.style.opacity = "0";
-    v.style.filter = "none";
-    void v.offsetWidth;
-    v.style.transition = "opacity .2s ease-out";
-    v.style.opacity = "1";
-    await sleep(200);
-  } finally {
-    v.style.transition = ""; v.style.transform = ""; v.style.opacity = ""; v.style.filter = "";
-    turning = false;
-  }
-}
-
 async function openReader(id) {
   const rec = await DB.get(id);
   if (!rec) return;
@@ -1028,19 +500,9 @@ async function openReader(id) {
   closePanel();
 
   book = ePub(await rec.data.arrayBuffer());
-  rendition = book.renderTo("viewer", { width: "100%", height: "100%", flow: settings.flow === "scroll" ? "scrolled-doc" : "paginated", spread: "none", allowScriptedContent: false });
+  rendition = book.renderTo("viewer", { width: "100%", height: "100%", flow: "paginated", spread: "none", allowScriptedContent: false });
   Object.entries(THEMES).forEach(([n, t]) => rendition.themes.register(n, { body: { background: t.body.background + " !important", color: t.body.color + " !important" }, "p, div, span, li": { color: t.body.color + " !important" } }));
 
-  $("#viewer").style.overflow = settings.flow === "scroll" ? "auto" : "hidden";
-  // reglas base: evitan texto cortado, imágenes y versos que se salen de la hoja
-  rendition.themes.default({
-    "body": { "margin": "0 !important", "line-height": "1.55 !important", "overflow-wrap": "break-word", "word-wrap": "break-word", "-webkit-text-size-adjust": "100%" },
-    "p, div, span, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, figure, table": { "max-width": "100% !important", "box-sizing": "border-box !important", "overflow-wrap": "anywhere" },
-    "pre": { "white-space": "pre-wrap !important", "max-width": "100% !important" },
-    "img, svg, video": { "max-width": "100% !important", "height": "auto !important" },
-    "blockquote, .poem, .stanza, .verse": { "margin-left": "1em !important", "margin-right": "0 !important" },
-    "p": { "text-align": "left !important", "hyphens": "manual" },
-  });
   // toque en los lados = cambiar de página; deslizar también
   rendition.hooks.content.register((contents) => {
     const d = contents.document;
@@ -1048,18 +510,18 @@ async function openReader(id) {
     d.addEventListener("touchstart", (e) => { x0 = e.changedTouches[0].clientX; moved = false; }, { passive: true });
     d.addEventListener("touchend", (e) => {
       const dx = e.changedTouches[0].clientX - x0;
-      if (settings.flow !== "scroll" && Math.abs(dx) > 50) { moved = true; dx < 0 ? turn(1) : turn(-1); }
+      if (Math.abs(dx) > 50) { moved = true; dx < 0 ? rendition.next() : rendition.prev(); }
     }, { passive: true });
     d.addEventListener("click", (e) => {
-      if (moved || settings.flow === "scroll") return;
+      if (moved) return;
       const w = contents.window.innerWidth, x = e.clientX % w;
-      if (x < w * 0.3) turn(-1); else if (x > w * 0.7) turn(1);
+      if (x < w * 0.3) rendition.prev(); else if (x > w * 0.7) rendition.next();
     });
   });
   document.onkeydown = (e) => {
     if ($("#reader").hidden) return;
-    if (e.key === "ArrowRight") turn(1);
-    if (e.key === "ArrowLeft") turn(-1);
+    if (e.key === "ArrowRight") rendition.next();
+    if (e.key === "ArrowLeft") rendition.prev();
   };
 
   rendition.on("relocated", (loc) => {
@@ -1071,7 +533,6 @@ async function openReader(id) {
   applySettings();
   const prog = lsGet("prog:" + id, {});
   try { await rendition.display(prog.cfi || undefined); } catch { await rendition.display(); }
-  setTimeout(() => { try { rendition && rendition.resize(); } catch {} }, 350);
   rec.lastRead = Date.now(); DB.put(rec);
 
   book.ready.then(() => book.locations.generate(1200)).then(() => {
@@ -1114,23 +575,12 @@ $("#setBtn").onclick = () => {
     <div class="opts"><button id="sMinus">A−</button><button id="sPlus">A+</button></div>
     <p>Tema</p>
     <div class="opts">${Object.keys(THEMES).map((t) => `<button data-t="${t}" class="${settings.theme === t ? "on" : ""}">${t}</button>`).join("")}</div>
-    <p>Modo de lectura</p>
-    <div class="opts"><button data-m="page" class="${settings.flow !== "scroll" ? "on" : ""}">Páginas</button><button data-m="scroll" class="${settings.flow === "scroll" ? "on" : ""}">Desplazar</button></div>
-    <p>Animación de página</p>
-    <div class="opts"><button data-a="1" class="${settings.anim !== false ? "on" : ""}">Sí</button><button data-a="0" class="${settings.anim === false ? "on" : ""}">No</button></div>
     <p>Fuente</p>
     <div class="opts"><button data-f="serif" class="${settings.font === "serif" ? "on" : ""}">Serif</button><button data-f="sans" class="${settings.font === "sans" ? "on" : ""}">Sans</button></div>`);
   const b = $("#panelBody");
   b.querySelector("#sMinus").onclick = () => { settings.size = Math.max(70, settings.size - 10); applySettings(); };
   b.querySelector("#sPlus").onclick = () => { settings.size = Math.min(220, settings.size + 10); applySettings(); };
   b.querySelectorAll("[data-t]").forEach((x) => (x.onclick = () => { settings.theme = x.dataset.t; applySettings(); $("#setBtn").click(); }));
-  b.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => {
-    settings.flow = x.dataset.m; lsSet("settings", settings);
-    const id = currentId; closePanel();
-    try { rendition && rendition.destroy(); book && book.destroy(); } catch {}
-    openReader(id);
-  }));
-  b.querySelectorAll("[data-a]").forEach((x) => (x.onclick = () => { settings.anim = x.dataset.a === "1"; lsSet("settings", settings); $("#setBtn").click(); }));
   b.querySelectorAll("[data-f]").forEach((x) => (x.onclick = () => { settings.font = x.dataset.f; applySettings(); $("#setBtn").click(); }));
 };
 
@@ -1160,6 +610,4 @@ if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
 }
 if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
 renderLibrary();
-$("#lang").value = ui.lang;
-applyUI();
-search(API + (ui.lang ? "?languages=" + ui.lang : ""), false);
+search(API + "?languages=es", false);
