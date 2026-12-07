@@ -11,6 +11,7 @@
 <body>
 <div id="app">
   <header id="bar">
+    <button id="menuBtn" title="Menú" aria-label="Menú"><span class="burger"><i></i><i></i><i></i></span></button>
     <h1 id="title">Biblioteca</h1>
     <button id="gearBtn" title="Ajustes">⚙️</button>
     <button id="importBtn" title="Importar EPUB">＋</button>
@@ -109,14 +110,20 @@
     </section>
   </main>
 
-  <nav id="tabs">
-    <button data-view="libraryView" class="active">📚 Libros</button>
-    <button data-view="searchView">🔎 Buscar</button>
-    <button data-view="webView">🧭 Web</button>
-    <button data-view="ao3View">💜 AO3</button>
-    <button data-view="sourcesView">🌐 OPDS</button>
-    <button data-view="extView">🧩 Ext.</button>
-  </nav>
+  <div id="drawer">
+    <div id="drawerBg"></div>
+    <aside id="drawerPanel">
+      <div class="dHead">📖 Lector</div>
+      <nav id="tabs">
+        <button data-view="libraryView" class="active">📚 Libros</button>
+        <button data-view="searchView">🔎 Buscar</button>
+        <button data-view="webView">🧭 Web</button>
+        <button data-view="ao3View">💜 AO3</button>
+        <button data-view="sourcesView">🌐 OPDS</button>
+        <button data-view="extView">🧩 Extensiones</button>
+      </nav>
+    </aside>
+  </div>
 
   <div id="reader" hidden>
     <div id="readerTop">

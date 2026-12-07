@@ -136,3 +136,18 @@ body[data-tema="medianoche"] #libraryView{
     url("fondos/medianoche.gif") center / cover no-repeat fixed,
     radial-gradient(circle at 15% 0%,var(--lib2),var(--lib1));
 }
+
+/* ===== Menú lateral (reemplaza la barra de abajo) ===== */
+#menuBtn{padding:0 10px 0 0}
+.burger{display:inline-flex;flex-direction:column;gap:5px;width:26px;vertical-align:middle}
+.burger i{display:block;height:3px;border-radius:2px;background:var(--onbar)}
+#drawer{position:fixed;inset:0;z-index:20;pointer-events:none}
+#drawer.open{pointer-events:auto}
+#drawerBg{position:absolute;inset:0;background:#000b;opacity:0;transition:opacity .2s}
+#drawer.open #drawerBg{opacity:1}
+#drawerPanel{position:absolute;top:0;bottom:0;left:0;width:min(78vw,300px);transform:translateX(-104%);transition:transform .22s ease;background:linear-gradient(var(--bar1),var(--bar2));border-right:2px solid var(--accent);box-shadow:6px 0 24px #0009;padding:calc(env(safe-area-inset-top) + 16px) 0 env(safe-area-inset-bottom);display:flex;flex-direction:column;overflow:auto}
+#drawer.open #drawerPanel{transform:none}
+.dHead{padding:6px 22px 16px;font-size:22px;color:var(--onbar);letter-spacing:.5px;border-bottom:1px solid #fff3;margin-bottom:6px}
+#tabs{display:flex;flex-direction:column;background:none;border:0;padding:0}
+#tabs button{flex:none;width:100%;text-align:left;font-size:17px;padding:15px 22px;color:#ffffffdd}
+#tabs button.active{color:var(--onbar);font-weight:700;box-shadow:inset 5px 0 0 var(--accent);background:#ffffff14}

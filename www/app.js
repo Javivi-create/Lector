@@ -171,6 +171,15 @@ document.querySelectorAll("#tabs button").forEach((b) =>
   })
 );
 
+/* menú lateral (botón de tres líneas) */
+{
+  const drawer = $("#drawer");
+  const closeDrawer = () => drawer.classList.remove("open");
+  $("#menuBtn").onclick = () => drawer.classList.add("open");
+  $("#drawerBg").onclick = closeDrawer;
+  document.querySelectorAll("#tabs button").forEach((b) => b.addEventListener("click", closeDrawer));
+}
+
 /* ---------- biblioteca ---------- */
 async function renderLibrary() {
   const books = (await DB.all()).sort((a, b) => (b.lastRead || b.added) - (a.lastRead || a.added));
